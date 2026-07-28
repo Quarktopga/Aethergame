@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="system">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AETHER // Hub de Jeux</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       1. VARIABLES & THÈMES DE LUXE
+       ========================================================================== */
+    :root {
+      --font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      
+      /* Mode Clair Premium */
+      --bg-color: #f3f4f6;
+      --glow-1: rgba(99, 102, 241, 0.15);
+      --glow-2: rgba(236, 72, 153, 0.15);
+      --card-bg: rgba(255, 255, 255, 0.65);
+      --card-border: rgba(255, 255, 255, 0.8);
+      --card-hover-border: rgba(99, 102, 241, 0.6);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      --tag-bg: rgba(99, 102, 241, 0.08);
+      --tag-text: #4f46e5;
+      --shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.07);
+    }
+
+    /* Mode Sombre Cyber-Luxe */
+    [data-theme="dark"] {
+      --bg-color: #030712;
+      --glow-1: rgba(99, 102, 241, 0.25);
+      --glow-2: rgba(168, 85, 247, 0.2);
+      --card-bg: rgba(17, 24, 39, 0.45);
+      --card-border: rgba(255, 255, 255, 0.07);
+      --card-hover-border: rgba(168, 85, 247, 0.5);
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --accent: #a855f7;
+      --accent-gradient: linear-gradient(135deg, #818cf8 0%, #c084fc 50%, #f472b6 100%);
+      --tag-bg: rgba(255, 255, 255, 0.05);
+      --tag-text: #e9d5ff;
+      --shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      [data-theme="system"] {
+        --bg-color: #030712;
+        --glow-1: rgba(99, 102, 241, 0.25);
+        --glow-2: rgba(168, 85, 247, 0.2);
+        --card-bg: rgba(17, 24, 39, 0.45);
+        --card-border: rgba(255, 255, 255, 0.07);
+        --card-hover-border: rgba(168, 85, 247, 0.5);
+        --text-main: #f9fafb;
+        --text-muted: #9ca3af;
+        --accent: #a855f7;
+        --accent-gradient: linear-gradient(135deg, #818cf8 0%, #c084fc 50%, #f472b6 100%);
+        --tag-bg: rgba(255, 255, 255, 0.05);
+        --tag-text: #e9d5ff;
+        --shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+      }
+    }
+
+    /* ==========================================================================
+       2. REINITIALISATION & EFFETS DE FOND
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease, transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 3rem 1.5rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Lumières néon d'arrière-plan */
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      width: 450px;
+      height: 450px;
+      border-radius: 50%;
+      filter: blur(120px);
+      z-index: -1;
+      pointer-events: none;
+    }
+    body::before {
+      top: -100px;
+      left: -100px;
+      background: var(--glow-1);
+    }
+    body::after {
+      bottom: -100px;
+      right: -100px;
+      background: var(--glow-2);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    /* ==========================================================================
+       3. EN-TÊTE DU HUB
+       ========================================================================== */
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+      margin-bottom: 3.5rem;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-logo {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-gradient);
+      box-shadow: 0 0 15px var(--accent);
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      background: var(--accent-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Toggle Thème Design */
+    .theme-selector {
+      display: flex;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 4px;
+      border-radius: 100px;
+    }
+
+    .theme-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 16px;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .theme-btn.active {
+      background: var(--text-main);
+      color: var(--bg-color);
+    }
+
+    /* Barre de recherche Glassmorphism */
+    .search-bar {
+      position: relative;
+    }
+
+    .search-bar input {
+      width: 100%;
+      padding: 1.2rem 1.5rem;
+      border-radius: 20px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: var(--text-main);
+      font-size: 1rem;
+      font-family: var(--font-family);
+      outline: none;
+      box-shadow: var(--shadow);
+    }
+
+    .search-bar input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-bar input:focus {
+      border-color: var(--card-hover-border);
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.2);
+    }
+
+    /* Filtres par Tags */
+    .tags-filter {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-tag {
+      padding: 0.5rem 1.2rem;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+
+    .filter-tag:hover, .filter-tag.active {
+      border-color: var(--accent);
+      color: var(--text-main);
+      background: var(--tag-bg);
+    }
+
+    /* ==========================================================================
+       4. GRILLE & CARTES DU JEU
+       ========================================================================== */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .game-card {
+      position: relative;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 140px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .game-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+      background: var(--accent-gradient);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-6px);
+      border-color: var(--card-hover-border);
+    }
+
+    .game-card:hover::before {
+      opacity: 1;
+    }
+
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .game-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .game-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--tag-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-weight: bold;
+      transition: transform 0.3s ease;
+    }
+
+    .game-card:hover .game-icon {
+      transform: translateX(4px) scale(1.05);
+      background: var(--accent-gradient);
+      color: #fff;
+    }
+
+    .game-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .tag {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.3rem 0.7rem;
+      border-radius: 8px;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      font-weight: 600;
+    }
+
+    .no-results {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 5rem 1rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-logo"></div>
+          <h1>Aether // Hub</h1>
+        </div>
+        
+        <div class="theme-selector">
+          <button class="theme-btn" data-set-theme="light">Clair</button>
+          <button class="theme-btn" data-set-theme="dark">Sombre</button>
+          <button class="theme-btn active" data-set-theme="system">Système</button>
+        </div>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Rechercher une expérience...">
+      </div>
+
+      <div class="tags-filter" id="tagsFilter"></div>
+    </header>
+
+    <main class="games-grid" id="gamesGrid"></main>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       DICTIONNAIRE DE CONFIGURATION (Renseigne tes liens /jeu.html ici)
+       ========================================================================== */
+    const gamesData = [
+      {
+        title: "Soccer 3D vs IA",
+        link: "/foot.html",
+        tags: ["Sport", "3D", "Solo"]
+      },
+      {
+        title: "Sang et Obscurité",
+        link: "/labyrinthe-horror.html",
+        tags: ["Horreur", "3D", "Solo"]
+      },
+      {
+        title: "Mutants",
+        link: "/mutants.html",
+        tags: ["Arcade", "Tir", "Solo", "Multijoueur"]
+      },
+      {
+        title: "Labyrinthe",
+        link: "/labyrinthe-3d.html",
+        tags: ["Solo", "3D"]
+      },
+      {
+        title: "Les couloirs des ténèbres",
+        link: "/les-couloirs-horreur.html",
+        tags: ["Horreur", "3D", "Solo", "Tir"]
+      },
+      {
+        title: "Burger Klik",
+        link: "/burgerklik.html",
+        tags: ["Clics", "Solo"]
+      }
+    ];
+
+    /* ==========================================================================
+       LOGIQUE D'AFFICHAGE & RECHERCHE
+       ========================================================================== */
+    const gamesGrid = document.getElementById('gamesGrid');
+    const searchInput = document.getElementById('searchInput');
+    const tagsFilterContainer = document.getElementById('tagsFilter');
+    let activeTagFilter = null;
+
+    function getUniqueTags() {
+      const tagsSet = new Set();
+      gamesData.forEach(game => {
+        if (game.tags && Array.isArray(game.tags)) {
+          game.tags.forEach(tag => tagsSet.add(tag));
+        }
+      });
+      return Array.from(tagsSet);
+    }
+
+    function renderGames() {
+      const searchTerm = searchInput.value.toLowerCase();
+      gamesGrid.innerHTML = '';
+
+      const filteredGames = gamesData.filter(game => {
+        const matchesSearch = game.title.toLowerCase().includes(searchTerm);
+        const matchesTag = activeTagFilter ? (game.tags && game.tags.includes(activeTagFilter)) : true;
+        return matchesSearch && matchesTag;
+      });
+
+      if (filteredGames.length === 0) {
+        gamesGrid.innerHTML = `<div class="no-results">Aucun jeu trouvé.</div>`;
+        return;
+      }
+
+      filteredGames.forEach(game => {
+        const card = document.createElement('a');
+        card.href = game.link;
+        card.className = 'game-card';
+
+        const tagsHTML = (game.tags && game.tags.length > 0)
+          ? `<div class="game-tags">${game.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}</div>`
+          : '';
+
+        card.innerHTML = `
+          <div class="game-header">
+            <span class="game-title">${game.title}</span>
+            <div class="game-icon">↗</div>
+          </div>
+          ${tagsHTML}
+        `;
+
+        gamesGrid.appendChild(card);
+      });
+    }
+
+    function renderTagFilters() {
+      const tags = getUniqueTags();
+      tagsFilterContainer.innerHTML = '';
+
+      tags.forEach(tag => {
+        const tagBtn = document.createElement('button');
+        tagBtn.className = 'filter-tag';
+        tagBtn.textContent = tag;
+        
+        tagBtn.addEventListener('click', () => {
+          if (activeTagFilter === tag) {
+            activeTagFilter = null;
+            tagBtn.classList.remove('active');
+          } else {
+            document.querySelectorAll('.filter-tag').forEach(b => b.classList.remove('active'));
+            activeTagFilter = tag;
+            tagBtn.classList.add('active');
+          }
+          renderGames();
+        });
+
+        tagsFilterContainer.appendChild(tagBtn);
+      });
+    }
+
+    searchInput.addEventListener('input', renderGames);
+
+    /* ==========================================================================
+       GESTION DU THÈME
+       ========================================================================== */
+    const themeButtons = document.querySelectorAll('[data-set-theme]');
+    const htmlElement = document.documentElement;
+
+    function setTheme(theme) {
+      htmlElement.setAttribute('data-theme', theme);
+      localStorage.setItem('preferred-theme', theme);
+
+      themeButtons.forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-set-theme') === theme);
+      });
+    }
+
+    const savedTheme = localStorage.getItem('preferred-theme') || 'system';
+    setTheme(savedTheme);
+
+    themeButtons.forEach(btn => {
+      btn.addEventListener('click', () => setTheme(btn.getAttribute('data-set-theme')));
+    });
+
+    renderTagFilters();
+    renderGames();
+  </script>
+</body>
+</html>

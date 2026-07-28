@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Labyrinthe d'Horreur 3D - Les Profondeurs Obscures</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        canvas#webgl-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Horror Vignette Overlay */
+        #vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.95);
+            z-index: 4;
+            transition: background 0.2s;
+        }
+        #vignette.heartbeat {
+            background: rgba(120, 0, 0, 0.15);
+        }
+
+        /* UI Overlays */
+        #start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(2, 1, 3, 0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: #b3a2a2;
+            text-align: center;
+            padding: 20px;
+        }
+        #start-overlay h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            color: #8b0000;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+            letter-spacing: 4px;
+        }
+        #start-overlay p {
+            font-size: 1.05rem;
+            margin-bottom: 25px;
+            color: #666;
+            max-width: 520px;
+            line-height: 1.5;
+        }
+        .start-btn {
+            padding: 16px 45px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            font-family: inherit;
+            color: #fff;
+            background: linear-gradient(135deg, #4a0000, #1a0000);
+            border: 1px solid #8b0000;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(139, 0, 0, 0.6);
+            transition: all 0.3s;
+        }
+        .start-btn:hover {
+            background: #8b0000;
+            box-shadow: 0 0 35px rgba(255, 0, 0, 0.9);
+            transform: scale(1.03);
+        }
+
+        /* Controls Info Box */
+        .controls-info {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+            font-size: 0.85rem;
+            color: #555;
+        }
+        .controls-card {
+            background: rgba(20, 5, 5, 0.4);
+            padding: 12px 18px;
+            border-radius: 4px;
+            border: 1px solid rgba(139, 0, 0, 0.3);
+        }
+
+        /* Minimap Canvas Overlay */
+        #minimap-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 130px;
+            height: 130px;
+            border: 2px solid rgba(139, 0, 0, 0.6);
+            border-radius: 50%;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.85);
+            box-shadow: 0 0 20px rgba(0,0,0,0.9);
+            z-index: 10;
+            opacity: 0.8;
+        }
+        #minimap {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Fullscreen & UI */
+        #fullscreen-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 0, 0, 0.6);
+            border: 1px solid rgba(139, 0, 0, 0.4);
+            color: #888;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            z-index: 10;
+            font-size: 0.8rem;
+            font-family: inherit;
+        }
+
+        /* Mobile Controls UI */
+        #mobile-touch-zone {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            touch-action: none;
+        }
+        #joystick-left-base {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            width: 110px;
+            height: 110px;
+            background: rgba(50, 0, 0, 0.25);
+            border: 2px solid rgba(139, 0, 0, 0.5);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto; /* Reçoit directement les touches */
+        }
+        #joystick-left-stick {
+            width: 45px;
+            height: 45px;
+            background: rgba(139, 0, 0, 0.7);
+            border-radius: 50%;
+            box-shadow: 0 0 12px rgba(255, 0, 0, 0.5);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        /* Reticle / Flashlight Point */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="webgl-canvas"></canvas>
+        <div id="vignette"></div>
+
+        <button id="fullscreen-btn">⛶ PLEIN ÉCRAN</button>
+
+        <div id="minimap-container">
+            <canvas id="minimap" width="130" height="130"></canvas>
+        </div>
+
+        <div id="crosshair"></div>
+
+        <div id="mobile-touch-zone">
+            <div id="joystick-left-base">
+                <div id="joystick-left-stick"></div>
+            </div>
+        </div>
+
+        <div id="start-overlay">
+            <h1>SANG & OBSCURITÉ</h1>
+            <p>Ne restez pas dans le noir. Trouvez la sortie avant que votre lampe ne s'éteigne... Portez un casque pour une immersion optimale.</p>
+            <button class="start-btn" id="btn-play">S'ENFONCER DANS L'ABÎME</button>
+
+            <div class="controls-info">
+                <div class="controls-card">
+                    <strong>🎮 PC</strong><br>
+                    Souris : Regarder<br>
+                    Z/Q/S/D ou Flèches : Marcher
+                </div>
+                <div class="controls-card">
+                    <strong>📱 Mobile / Tablette</strong><br>
+                    Toucher le Joystick : Déplacement<br>
+                    Glisser à Droite : Orientation
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        /* =========================================================================
+         * 1. TEXTURES PROCÉDURALES HORRIFIQUES (CANVAS 2D)
+         * ========================================================================= */
+        function createHorrorWallTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Pierre de crypte très sombre
+            ctx.fillStyle = '#0a090c';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Briques irrégulières
+            const rows = 8;
+            const cols = 4;
+            const bh = 512 / rows;
+            const bw = 512 / cols;
+
+            for (let r = 0; r < rows; r++) {
+                const offsetX = (r % 2 === 0) ? 0 : bw / 2;
+                for (let c = -1; c < cols + 1; c++) {
+                    const x = c * bw + offsetX;
+                    const y = r * bh;
+
+                    const shade = Math.floor(Math.random() * 12) + 12;
+                    ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade - 2})`;
+                    ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+                }
+            }
+
+            // Taches/Traces sombres et écoulements sanglants sur certains murs
+            for (let i = 0; i < 5; i++) {
+                const rx = Math.random() * 512;
+                const ry = Math.random() * 300;
+                const rRadius = Math.random() * 40 + 20;
+
+                const grad = ctx.createRadialGradient(rx, ry, 0, rx, ry, rRadius);
+                grad.addColorStop(0, 'rgba(80, 0, 0, 0.75)');
+                grad.addColorStop(0.5, 'rgba(30, 0, 0, 0.4)');
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(rx, ry, rRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Traînée verticale d'écoulement
+                ctx.fillStyle = 'rgba(50, 0, 0, 0.5)';
+                ctx.fillRect(rx - 2, ry, Math.random() * 4 + 2, Math.random() * 150 + 50);
+            }
+
+            // Bruit de texture (Grain)
+            const imgData = ctx.getImageData(0, 0, 512, 512);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+                const noise = (Math.random() - 0.5) * 15;
+                imgData.data[i] = Math.min(255, Math.max(0, imgData.data[i] + noise));
+                imgData.data[i+1] = Math.min(255, Math.max(0, imgData.data[i+1] + noise));
+                imgData.data[i+2] = Math.min(255, Math.max(0, imgData.data[i+2] + noise));
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        function createHorrorFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#060507';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const tileSize = 64;
+            for (let x = 0; x < 512; x += tileSize) {
+                for (let y = 0; y < 512; y += tileSize) {
+                    const shade = Math.floor(Math.random() * 10) + 10;
+                    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade + 2})`;
+                    ctx.fillRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+                    ctx.strokeRect(x, y, tileSize, tileSize);
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        function createSymbolFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#050406';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Symbole occulte rouge brillant au sol
+            ctx.strokeStyle = '#8b0000';
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = 15;
+            ctx.lineWidth = 5;
+
+            ctx.beginPath();
+            ctx.arc(256, 256, 170, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Pentagramme inversé
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (i * 4 * Math.PI) / 5 + Math.PI / 2;
+                const x = 256 + Math.cos(angle) * 160;
+                const y = 256 + Math.sin(angle) * 160;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.stroke();
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        /* =========================================================================
+         * 2. GÉNÉRATEUR DE LABYRINTHE (DFS ALGORITHM)
+         * ========================================================================= */
+        const GRID_SIZE = 15;
+        let mazeGrid = [];
+
+        function generateMaze(size) {
+            let grid = Array(size).fill().map(() => Array(size).fill(1));
+
+            function walk(cx, cy) {
+                grid[cy][cx] = 0;
+                const dirs = [
+                    [0, -2], [0, 2], [-2, 0], [2, 0]
+                ].sort(() => Math.random() - 0.5);
+
+                for (let [dx, dy] of dirs) {
+                    let nx = cx + dx, ny = cy + dy;
+                    if (nx > 0 && nx < size - 1 && ny > 0 && ny < size - 1 && grid[ny][nx] === 1) {
+                        grid[cy + dy / 2][cx + dx / 2] = 0;
+                        walk(nx, ny);
+                    }
+                }
+            }
+
+            walk(1, 1);
+
+            // Repères d'intersections
+            for (let r = 1; r < size - 1; r++) {
+                for (let c = 1; c < size - 1; c++) {
+                    if (grid[r][c] === 0) {
+                        let openPaths = 0;
+                        if (grid[r-1][c] === 0) openPaths++;
+                        if (grid[r+1][c] === 0) openPaths++;
+                        if (grid[r][c-1] === 0) openPaths++;
+                        if (grid[r][c+1] === 0) openPaths++;
+
+                        if (openPaths >= 3) {
+                            grid[r][c] = 2; // Symbole occulte au sol
+                        }
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        /* =========================================================================
+         * 3. MOTEUR AUDIO D'HORREUR DYNAMIQUE (WEB AUDIO API)
+         * ========================================================================= */
+        class HorrorAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isInitialized = false;
+                this.heartbeatTimer = 0;
+                this.heartRate = 1.2; // secondes par battement
+            }
+
+            init() {
+                if (this.isInitialized) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+                this.isInitialized = true;
+                this.startAmbientDrone();
+                this.scheduleSpookySounds();
+            }
+
+            startAmbientDrone() {
+                // Drone d'ambiance dissonant et grave
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc1.type = 'sawtooth';
+                osc2.type = 'sine';
+
+                // Fréquences très graves et désaccordées
+                osc1.frequency.setValueAtTime(40, this.ctx.currentTime);
+                osc2.frequency.setValueAtTime(42.5, this.ctx.currentTime);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(110, this.ctx.currentTime);
+
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+
+                osc1.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc1.start();
+                osc2.start();
+
+                // LFO pour faire fluctuer le filtre d'ambiance
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                lfo.frequency.value = 0.08;
+                lfoGain.gain.value = 40;
+                lfo.connect(filter.frequency);
+                lfo.start();
+            }
+
+            playHeartbeat() {
+                if (!this.isInitialized) return;
+
+                // Double battement de cœur (LUB-DUB)
+                this.playThud(60, 0.2, 0.0);
+                this.playThud(48, 0.15, 0.12);
+
+                // Flash visuel rouge sur le vignettage
+                const vignette = document.getElementById('vignette');
+                vignette.classList.add('heartbeat');
+                setTimeout(() => vignette.classList.remove('heartbeat'), 200);
+            }
+
+            playThud(freq, vol, delay) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                osc.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + delay + 0.18);
+
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + 0.2);
+            }
+
+            playFootstep() {
+                if (!this.isInitialized) return;
+
+                const bufferSize = this.ctx.sampleRate * 0.12;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 350 + Math.random() * 100;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                noise.start();
+            }
+
+            scheduleSpookySounds() {
+                // Génère des sons d'angoisse aléatoires périodiques
+                const nextTime = Math.random() * 10000 + 8000;
+                setTimeout(() => {
+                    this.playSpookyScreech();
+                    this.scheduleSpookySounds();
+                }, nextTime);
+            }
+
+            playSpookyScreech() {
+                if (!this.isInitialized) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+
+                osc.type = 'sawtooth';
+                const startFreq = 800 + Math.random() * 400;
+                osc.frequency.setValueAtTime(startFreq, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime( startFreq * 0.3, this.ctx.currentTime + 1.5);
+
+                filter.type = 'bandpass';
+                filter.frequency.value = 1200;
+                filter.Q.value = 5;
+
+                gain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 0.5);
+                gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 1.8);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 1.8);
+            }
+        }
+
+        const audioManager = new HorrorAudioEngine();
+
+        /* =========================================================================
+         * 4. CONFIGURATION DU MONDE 3D (THREE.JS)
+         * ========================================================================= */
+        const CELL_SIZE = 4;
+        const WALL_HEIGHT = 3.5;
+
+        const container = document.getElementById('game-container');
+        const canvas = document.getElementById('webgl-canvas');
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x020104, 0.28); // Obscurité totale à quelques mètres
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 40);
+        
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // Très faible lumière ambiante rouge sang
+        const ambientLight = new THREE.AmbientLight(0x200202, 0.3);
+        scene.add(ambientLight);
+
+        // Lampe torche tenue par le joueur
+        const flashlight = new THREE.SpotLight(0xffeedd, 3.5, 11, Math.PI / 6, 0.5, 1);
+        flashlight.position.set(0, 0, 0);
+        scene.add(flashlight);
+
+        const flashlightTarget = new THREE.Object3D();
+        scene.add(flashlightTarget);
+        flashlight.target = flashlightTarget;
+
+        // Matériaux avec textures
+        const wallTex = createHorrorWallTexture();
+        wallTex.repeat.set(1, 1);
+        const wallMaterial = new THREE.MeshStandardMaterial({
+            map: wallTex,
+            roughness: 0.9,
+            metalness: 0.1
+        });
+
+        const floorTex = createHorrorFloorTexture();
+        floorTex.repeat.set(GRID_SIZE, GRID_SIZE);
+        const floorMaterial = new THREE.MeshStandardMaterial({
+            map: floorTex,
+            roughness: 0.8
+        });
+
+        const symbolFloorTex = createSymbolFloorTexture();
+        const symbolFloorMaterial = new THREE.MeshBasicMaterial({
+            map: symbolFloorTex,
+            transparent: true
+        });
+
+        // Construction du labyrinthe
+        mazeGrid = generateMaze(GRID_SIZE);
+        const wallGeometry = new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
+        const wallsGroup = new THREE.Group();
+
+        // Sol
+        const floorGeo = new THREE.PlaneGeometry(GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE);
+        const floorMesh = new THREE.Mesh(floorGeo, floorMaterial);
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.set((GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE/2, 0, (GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE/2);
+        scene.add(floorMesh);
+
+        // Plafond noir
+        const ceilingMesh = new THREE.Mesh(floorGeo, new THREE.MeshBasicMaterial({ color: 0x010002 }));
+        ceilingMesh.rotation.x = Math.PI / 2;
+        ceilingMesh.position.copy(floorMesh.position);
+        ceilingMesh.position.y = WALL_HEIGHT;
+        scene.add(ceilingMesh);
+
+        // Instanciation des Murs & Landmarks
+        for (let r = 0; r < GRID_SIZE; r++) {
+            for (let c = 0; c < GRID_SIZE; c++) {
+                const x = c * CELL_SIZE;
+                const z = r * CELL_SIZE;
+
+                if (mazeGrid[r][c] === 1) {
+                    const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+                    wall.position.set(x, WALL_HEIGHT / 2, z);
+                    wallsGroup.add(wall);
+                } else if (mazeGrid[r][c] === 2) {
+                    // Dalle occulte d'intersection
+                    const symGeo = new THREE.PlaneGeometry(CELL_SIZE, CELL_SIZE);
+                    const symMesh = new THREE.Mesh(symGeo, symbolFloorMaterial);
+                    symMesh.rotation.x = -Math.PI / 2;
+                    symMesh.position.set(x, 0.01, z);
+                    scene.add(symMesh);
+                }
+            }
+        }
+        scene.add(wallsGroup);
+
+        /* =========================================================================
+         * 5. CONTRÔLES (CORRECTION JOYSTICK STRICT + SOURIS/CLAVIER)
+         * ========================================================================= */
+        let playerPos = new THREE.Vector3(CELL_SIZE, 1.2, CELL_SIZE);
+        camera.position.copy(playerPos);
+
+        let cameraYaw = 0;
+        let cameraPitch = 0;
+
+        const keys = { KeyW: false, KeyS: false, KeyA: false, KeyD: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+        let isPointerLocked = false;
+
+        document.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = true; });
+        document.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = false; });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isPointerLocked) return;
+            const sensitivity = 0.0022;
+            cameraYaw -= e.movementX * sensitivity;
+            cameraPitch -= e.movementY * sensitivity;
+            cameraPitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, cameraPitch));
+        });
+
+        /* --- TOUCH CONTROLS AVEC CORRECTION JOYSTICK EXACT --- */
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        const mobileTouchZone = document.getElementById('mobile-touch-zone');
+        const joystickBase = document.getElementById('joystick-left-base');
+        const joystickStick = document.getElementById('joystick-left-stick');
+
+        let touchMoveVector = { x: 0, y: 0 };
+        let leftTouchId = null;
+        let rightTouchId = null;
+        let lastTouchX = 0, lastTouchY = 0;
+
+        if (isTouchDevice) {
+            mobileTouchZone.style.display = 'block';
+
+            // DÉCLENCHEMENT DU JOYSTICK UNIQUEMENT SUR LA ZONE DU JOYSTICK
+            joystickBase.addEventListener('touchstart', (e) => {
+                e.stopPropagation();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (leftTouchId === null) {
+                        const touch = e.changedTouches[i];
+                        leftTouchId = touch.identifier;
+                        updateJoystick(touch);
+                    }
+                }
+            });
+
+            // ROTATION CAMERA SUR LE RESTE DE L'ÉCRAN
+            mobileTouchZone.addEventListener('touchstart', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.target !== joystickBase && rightTouchId === null && touch.clientX > window.innerWidth * 0.3) {
+                        rightTouchId = touch.identifier;
+                        lastTouchX = touch.clientX;
+                        lastTouchY = touch.clientY;
+                    }
+                }
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === leftTouchId) {
+                        updateJoystick(touch);
+                    } else if (touch.identifier === rightTouchId) {
+                        const dx = touch.clientX - lastTouchX;
+                        const dy = touch.clientY - lastTouchY;
+                        cameraYaw -= dx * 0.005;
+                        cameraPitch -= dy * 0.005;
+                        cameraPitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, cameraPitch));
+                        lastTouchX = touch.clientX;
+                        lastTouchY = touch.clientY;
+                    }
+                }
+            });
+
+            const resetTouch = (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === leftTouchId) {
+                        leftTouchId = null;
+                        touchMoveVector = { x: 0, y: 0 };
+                        joystickStick.style.transform = `translate(0px, 0px)`;
+                    } else if (touch.identifier === rightTouchId) {
+                        rightTouchId = null;
+                    }
+                }
+            };
+
+            window.addEventListener('touchend', resetTouch);
+            window.addEventListener('touchcancel', resetTouch);
+        }
+
+        function updateJoystick(touch) {
+            const baseRect = joystickBase.getBoundingClientRect();
+            const centerX = baseRect.left + baseRect.width / 2;
+            const centerY = baseRect.top + baseRect.height / 2;
+
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            const maxDist = 40;
+
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+
+            joystickStick.style.transform = `translate(${dx}px, ${dy}px)`;
+            touchMoveVector.x = dx / maxDist;
+            touchMoveVector.y = dy / maxDist;
+        }
+
+        /* =========================================================================
+         * 6. MINIMAP SANGLANTE
+         * ========================================================================= */
+        const minimapCanvas = document.getElementById('minimap');
+        const mapCtx = minimapCanvas.getContext('2d');
+        const fogOfWar = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(false));
+
+        function updateMinimap() {
+            const playerGridX = Math.floor((playerPos.x + CELL_SIZE / 2) / CELL_SIZE);
+            const playerGridZ = Math.floor((playerPos.z + CELL_SIZE / 2) / CELL_SIZE);
+
+            const radius = 2;
+            for (let r = -radius; r <= radius; r++) {
+                for (let c = -radius; c <= radius; c++) {
+                    const my = playerGridZ + r;
+                    const mx = playerGridX + c;
+                    if (my >= 0 && my < GRID_SIZE && mx >= 0 && mx < GRID_SIZE) {
+                        fogOfWar[my][mx] = true;
+                    }
+                }
+            }
+
+            mapCtx.fillStyle = '#000';
+            mapCtx.fillRect(0, 0, 130, 130);
+
+            const scale = 130 / GRID_SIZE;
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (!fogOfWar[r][c]) continue;
+
+                    if (mazeGrid[r][c] === 1) {
+                        mapCtx.fillStyle = '#220000';
+                    } else if (mazeGrid[r][c] === 2) {
+                        mapCtx.fillStyle = '#8b0000';
+                    } else {
+                        mapCtx.fillStyle = '#111';
+                    }
+                    mapCtx.fillRect(c * scale, r * scale, scale, scale);
+                }
+            }
+
+            const px = (playerPos.x / (GRID_SIZE * CELL_SIZE)) * 130;
+            const pz = (playerPos.z / (GRID_SIZE * CELL_SIZE)) * 130;
+
+            mapCtx.save();
+            mapCtx.translate(px, pz);
+            mapCtx.rotate(-cameraYaw);
+            mapCtx.fillStyle = '#ff0000';
+            mapCtx.beginPath();
+            mapCtx.moveTo(0, -4);
+            mapCtx.lineTo(3, 4);
+            mapCtx.lineTo(-3, 4);
+            mapCtx.closePath();
+            mapCtx.fill();
+            mapCtx.restore();
+        }
+
+        /* =========================================================================
+         * 7. PHYSIQUE, FLICKER LAMPE & ANIMATION
+         * ========================================================================= */
+        let bobbingTimer = 0;
+        let lastTime = performance.now();
+        let lastHeartbeatTime = 0;
+
+        function checkCollision(newX, newZ) {
+            const playerRadius = 0.4;
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (mazeGrid[r][c] === 1) {
+                        const wallMinX = c * CELL_SIZE - CELL_SIZE / 2;
+                        const wallMaxX = c * CELL_SIZE + CELL_SIZE / 2;
+                        const wallMinZ = r * CELL_SIZE - CELL_SIZE / 2;
+                        const wallMaxZ = r * CELL_SIZE + CELL_SIZE / 2;
+
+                        const closestX = Math.max(wallMinX, Math.min(newX, wallMaxX));
+                        const closestZ = Math.max(wallMinZ, Math.min(newZ, wallMaxZ));
+
+                        const distX = newX - closestX;
+                        const distZ = newZ - closestZ;
+
+                        if (Math.hypot(distX, distZ) < playerRadius) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            // Gestion du rythme cardiaque
+            if (now - lastHeartbeatTime > audioManager.heartRate * 1000) {
+                audioManager.playHeartbeat();
+                lastHeartbeatTime = now;
+            }
+
+            let moveX = 0;
+            let moveZ = 0;
+
+            if (keys.KeyW || keys.ArrowUp) moveZ -= 1;
+            if (keys.KeyS || keys.ArrowDown) moveZ += 1;
+            if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
+            if (keys.KeyD || keys.ArrowRight) moveX += 1;
+
+            if (touchMoveVector.x !== 0 || touchMoveVector.y !== 0) {
+                moveX = touchMoveVector.x;
+                moveZ = touchMoveVector.y;
+            }
+
+            const speed = 2.8; // Déplacement légèrement plus lent pour renforcer la tension
+            if (moveX !== 0 || moveZ !== 0) {
+                const len = Math.hypot(moveX, moveZ);
+                const dirX = (moveX / (len > 1 ? len : 1));
+                const dirZ = (moveZ / (len > 1 ? len : 1));
+
+                const sin = Math.sin(cameraYaw);
+                const cos = Math.cos(cameraYaw);
+
+                const vx = (dirX * cos + dirZ * sin) * speed * dt;
+                const vz = (-dirX * sin + dirZ * cos) * speed * dt;
+
+                if (!checkCollision(playerPos.x + vx, playerPos.z)) playerPos.x += vx;
+                if (!checkCollision(playerPos.x, playerPos.z + vz)) playerPos.z += vz;
+
+                // Accélérer les battements de cœur lors du déplacement
+                audioManager.heartRate = 0.8;
+
+                bobbingTimer += dt * 8;
+                const bobOffset = Math.sin(bobbingTimer) * 0.04;
+                camera.position.y = 1.2 + bobOffset;
+
+                if (Math.sin(bobbingTimer) > 0.98) {
+                    audioManager.playFootstep();
+                }
+            } else {
+                audioManager.heartRate = 1.4; // Calme
+                camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.2, 0.1);
+            }
+
+            // Orientations caméra
+            const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+            euler.x = cameraPitch;
+            euler.y = cameraYaw;
+            camera.quaternion.setFromEuler(euler);
+            camera.position.x = playerPos.x;
+            camera.position.z = playerPos.z;
+
+            // Orientations Lampe Torche
+            flashlight.position.copy(camera.position);
+            const targetDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            flashlightTarget.position.copy(camera.position).add(targetDir);
+
+            // Vacillement (flicker) aléatoire de la lampe torche
+            if (Math.random() < 0.03) {
+                flashlight.intensity = 0.5 + Math.random() * 3.0;
+            } else {
+                flashlight.intensity = THREE.MathUtils.lerp(flashlight.intensity, 3.5, 0.1);
+            }
+
+            updateMinimap();
+            renderer.render(scene, camera);
+        }
+
+        /* =========================================================================
+         * 8. INTERFACE ET ÉVÉNEMENTS
+         * ========================================================================= */
+        const btnPlay = document.getElementById('btn-play');
+        const startOverlay = document.getElementById('start-overlay');
+
+        btnPlay.addEventListener('click', () => {
+            audioManager.init();
+            startOverlay.style.display = 'none';
+
+            if (!isTouchDevice) {
+                canvas.requestPointerLock();
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            if (startOverlay.style.display === 'none' && !isTouchDevice) {
+                canvas.requestPointerLock();
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            isPointerLocked = (document.pointerLockElement === canvas);
+        });
+
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                container.requestFullscreen().catch(err => alert(`Erreur Plein Écran: ${err.message}`));
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>

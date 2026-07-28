@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Space Burger Tycoon - Ascension</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #0b0819;
+      color: #ffffff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 15px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      transition: background 0.3s;
+    }
+
+    .shake {
+      animation: shakeAnim 0.1s ease-in-out;
+    }
+
+    @keyframes shakeAnim {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-3px, 3px); }
+      50% { transform: translate(3px, -3px); }
+      75% { transform: translate(-3px, -3px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    body.frenzy-mode {
+      background: #201300;
+    }
+
+    .top-bar {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      z-index: 10;
+    }
+
+    .audio-btn {
+      background: #28204e;
+      border: 2px solid #00ffcc;
+      color: #00ffcc;
+      padding: 10px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 0.9rem;
+      box-shadow: 0 0 15px rgba(0, 255, 204, 0.4);
+      animation: pulseBtn 2s infinite;
+    }
+
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    h1 {
+      color: #ffcc00;
+      text-shadow: 0 0 15px rgba(255, 204, 0, 0.6);
+      margin: 10px 0 5px 0;
+      font-size: clamp(1.5rem, 5vw, 2.5rem);
+      text-align: center;
+      z-index: 2;
+    }
+
+    .frenzy-banner {
+      display: none;
+      background: #ffcc00;
+      color: #000;
+      font-weight: 900;
+      padding: 6px 16px;
+      border-radius: 12px;
+      font-size: 1rem;
+      margin-bottom: 5px;
+      animation: pulse 0.4s infinite alternate;
+      z-index: 2;
+      box-shadow: 0 0 20px #ffcc00;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.1); }
+    }
+
+    .stats-container {
+      background: rgba(25, 20, 50, 0.85);
+      border: 2px solid #3d3269;
+      backdrop-filter: blur(5px);
+      padding: 15px 25px;
+      border-radius: 16px;
+      text-align: center;
+      margin-bottom: 15px;
+      box-shadow: 0 8px 25px rgba(0,255,204,0.15);
+      z-index: 2;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .burger-count {
+      font-size: clamp(1.8rem, 6vw, 2.8rem);
+      font-weight: 800;
+      color: #00ffcc;
+      text-shadow: 0 0 15px rgba(0, 255, 204, 0.5);
+    }
+
+    .sub-stats {
+      font-size: 0.9rem;
+      color: #a0a0c0;
+      margin-top: 5px;
+    }
+
+    .prestige-info {
+      font-size: 0.85rem;
+      color: #ff00ff;
+      margin-top: 6px;
+      font-weight: bold;
+    }
+
+    .burger-container {
+      position: relative;
+      z-index: 2;
+    }
+
+    .burger-btn {
+      font-size: clamp(80px, 18vw, 120px);
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+      outline: none;
+      margin: 5px 0 15px 0;
+      filter: drop-shadow(0 10px 20px rgba(0,255,204,0.2));
+    }
+
+    .burger-btn:active {
+      transform: scale(1.2) rotate(8deg);
+    }
+
+    .click-text {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.5rem;
+      color: #ffcc00;
+      pointer-events: none;
+      z-index: 20;
+      animation: floatUp 0.8s ease-out forwards;
+      text-shadow: 0 0 10px #ffcc00;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+    }
+
+    .prestige-btn {
+      background: linear-gradient(135deg, #ff00ff 0%, #7a00ff 100%);
+      color: #fff;
+      border: none;
+      padding: 12px 20px;
+      font-weight: bold;
+      font-size: 1rem;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-bottom: 15px;
+      display: none;
+      box-shadow: 0 0 20px rgba(255, 0, 255, 0.6);
+      z-index: 2;
+      animation: pulse 1.5s infinite alternate;
+    }
+
+    .golden-burger {
+      position: fixed;
+      font-size: 60px;
+      cursor: pointer;
+      z-index: 10;
+      filter: drop-shadow(0 0 20px #ffcc00);
+      animation: floatAround 8s linear forwards;
+    }
+
+    @keyframes floatAround {
+      0% { top: 10%; left: -80px; transform: rotate(0deg); }
+      50% { top: 60%; left: 50vw; transform: rotate(180deg); }
+      100% { top: 20%; left: 105vw; transform: rotate(360deg); }
+    }
+
+    .shop-container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 2;
+      padding-bottom: 20px;
+    }
+
+    .shop-header {
+      font-size: 1.1rem;
+      color: #ffcc00;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .item-card {
+      background: linear-gradient(135deg, #1d1738 0%, #15102a 100%);
+      border: 1px solid #382c63;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      transition: all 0.2s;
+    }
+
+    .item-card.locked {
+      opacity: 0.5;
+      background: #120e24;
+      border-color: #221a3d;
+    }
+
+    .item-icon {
+      font-size: 2rem;
+      background: rgba(255,255,255,0.05);
+      padding: 8px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 48px;
+    }
+
+    .item-details {
+      flex-grow: 1;
+    }
+
+    .item-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-badge {
+      background: #382c63;
+      color: #00ffcc;
+      font-size: 0.75rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .item-desc {
+      font-size: 0.8rem;
+      color: #8c8cae;
+      margin-top: 2px;
+    }
+
+    .buy-btn {
+      background: linear-gradient(135deg, #00ffcc 0%, #00b894 100%);
+      color: #090714;
+      border: none;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-width: 95px;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0, 255, 204, 0.2);
+    }
+
+    .buy-btn:disabled {
+      background: #2a2444;
+      color: #5c5478;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .buy-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 6px 15px rgba(0, 255, 204, 0.5);
+    }
+
+    .falling-burger {
+      position: fixed;
+      top: -40px;
+      font-size: 22px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.6;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(105vh) rotate(360deg); }
+    }
+  </style>
+</head>
+<body id="game-body">
+
+  <div class="top-bar">
+    <button class="audio-btn" id="music-toggle" onclick="toggleMusic()">🎵 Activer la Musique</button>
+  </div>
+
+  <h1>🚀 Space Burger Tycoon 🍔</h1>
+  <div class="frenzy-banner" id="frenzy-banner">⚡ MODE FRENZY x3 ACTIVÉ ! ⚡</div>
+  
+  <div class="stats-container">
+    <div class="burger-count"><span id="burgers">0</span> 🍔</div>
+    <div class="sub-stats">
+      Production : <span id="bp10s" style="color: #00ffcc;">0</span> / 0.1s 
+      (<span id="bps">0</span> / sec)
+    </div>
+    <div class="prestige-info" id="prestige-display" style="display: none;">
+      Bonus Cosmique : +<span id="gems-bonus">0</span>% (💎 <span id="gems-count">0</span>)
+    </div>
+  </div>
+
+  <div class="burger-container" id="burger-box">
+    <button class="burger-btn" id="clicker">🍔</button>
+  </div>
+
+  <button class="prestige-btn" id="prestige-btn" onclick="doPrestige()">
+    🌌 ASCENSION DIMENSIONNELLE (+<span id="gems-gain">0</span> 💎)
+  </button>
+
+  <div class="shop-container">
+    <div class="shop-header">Automatisations Spatiales</div>
+    <div id="shop-list"></div>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let isMusicPlaying = false;
+    let musicInterval = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      initAudio();
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'click') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      } else if (type === 'buy') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+      } else if (type === 'golden') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      }
+    }
+
+    function toggleMusic() {
+      initAudio();
+      isMusicPlaying = !isMusicPlaying;
+      const btn = document.getElementById('music-toggle');
+      
+      if (isMusicPlaying) {
+        btn.innerText = '🎵 Musique: ON';
+        btn.style.borderColor = '#ffcc00';
+        btn.style.color = '#ffcc00';
+        
+        const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+        musicInterval = setInterval(() => {
+          if (!isMusicPlaying || !audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = notes[Math.floor(Math.random() * notes.length)] / 2;
+          gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.0);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 2.0);
+        }, 800);
+      } else {
+        btn.innerText = '🎵 Musique: OFF';
+        btn.style.borderColor = '#00ffcc';
+        btn.style.color = '#00ffcc';
+        clearInterval(musicInterval);
+      }
+    }
+
+    let burgers = 0;
+    let totalEarned = 0;
+    let bp10s = 0;
+    let frenzyMultiplier = 1;
+    let pendingBurgersRain = 0;
+
+    let gems = 0;
+    let gemMultiplier = 1;
+
+    const autoItems = [
+      { id: 'a1', icon: '🤖', name: 'Robot-Cuistot', cost: 10, add10s: 0.1, count: 0, desc: '+0.1 burger / 0.1s', discovered: false },
+      { id: 'a2', icon: '🚀', name: 'Livreur Jetpack', cost: 50, add10s: 0.5, count: 0, desc: '+0.5 burger / 0.1s', discovered: false },
+      { id: 'a3', icon: '🛸', name: 'Drone Serveur', cost: 250, add10s: 2, count: 0, desc: '+2 burgers / 0.1s', discovered: false },
+      { id: 'a4', icon: '🛰️', name: 'Fast-Food Orbital', cost: 1200, add10s: 8, count: 0, desc: '+8 burgers / 0.1s', discovered: false },
+      { id: 'a5', icon: '🌋', name: 'Ferme Volcanique', cost: 5000, add10s: 30, count: 0, desc: '+30 burgers / 0.1s', discovered: false },
+      { id: 'a6', icon: '🌕', name: 'Usine Lunaire', cost: 20000, add10s: 120, count: 0, desc: '+120 burgers / 0.1s', discovered: false },
+      { id: 'a7', icon: '🌌', name: 'Téléporteur Quantique', cost: 90000, add10s: 500, count: 0, desc: '+500 burgers / 0.1s', discovered: false },
+      { id: 'a8', icon: '👾', name: 'Secteur Alien Tycoon', cost: 400000, add10s: 2200, count: 0, desc: '+2 200 burgers / 0.1s', discovered: false },
+      { id: 'a9', icon: '🌀', name: 'Trou Noir Gourmand', cost: 2000000, add10s: 10000, count: 0, desc: '+10 000 burgers / 0.1s', discovered: false }
+    ];
+
+    function triggerShake() {
+      const body = document.getElementById('game-body');
+      body.classList.add('shake');
+      setTimeout(() => body.classList.remove('shake'), 100);
+    }
+
+    function showClickText(x, y, text) {
+      const el = document.createElement('div');
+      el.classList.add('click-text');
+      el.innerText = '+' + text;
+      el.style.left = (x - 20) + 'px';
+      el.style.top = (y - 30) + 'px';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    function spawnFallingBurger() {
+      const burger = document.createElement('div');
+      burger.classList.add('falling-burger');
+      burger.innerText = '🍔';
+      burger.style.left = Math.random() * 92 + 2 + 'vw';
+      const duration = Math.random() * 1.5 + 1.2;
+      burger.style.animationDuration = duration + 's';
+      document.body.appendChild(burger);
+      setTimeout(() => burger.remove(), duration * 1000);
+    }
+
+    // Gestion de la pluie exacte selon la quantité créée chaque 0.1s
+    function handleBurgerRain(amountCreated) {
+      pendingBurgersRain += amountCreated;
+      const countToSpawn = Math.min(Math.floor(pendingBurgersRain), 15); // Cap à 15 max par tick pour fluidité
+      for (let i = 0; i < countToSpawn; i++) {
+        spawnFallingBurger();
+      }
+      pendingBurgersRain -= countToSpawn;
+      if (pendingBurgersRain > 30) pendingBurgersRain = 0;
+    }
+
+    function spawnGoldenBurger() {
+      if (document.querySelector('.golden-burger')) return;
+      const golden = document.createElement('div');
+      golden.classList.add('golden-burger');
+      golden.innerText = '🍔';
+      
+      golden.addEventListener('click', () => {
+        playSound('golden');
+        golden.remove();
+        frenzyMultiplier = 3;
+        document.body.classList.add('frenzy-mode');
+        document.getElementById('frenzy-banner').style.display = 'block';
+
+        setTimeout(() => {
+          frenzyMultiplier = 1;
+          document.body.classList.remove('frenzy-mode');
+          document.getElementById('frenzy-banner').style.display = 'none';
+        }, 10000);
+      });
+
+      document.body.appendChild(golden);
+      setTimeout(() => { if (golden.parentNode) golden.remove(); }, 8000);
+    }
+
+    setInterval(() => {
+      if (Math.random() < 0.6) spawnGoldenBurger();
+    }, 18000);
+
+    document.getElementById('clicker').addEventListener('click', (e) => {
+      const gain = 1 * frenzyMultiplier * gemMultiplier;
+      burgers += gain;
+      totalEarned += gain;
+      
+      playSound('click');
+      triggerShake();
+      showClickText(e.clientX, e.clientY, formatNum(gain));
+      spawnFallingBurger();
+      updateUI();
+    });
+
+    function createShop() {
+      const container = document.getElementById('shop-list');
+      container.innerHTML = '';
+      autoItems.forEach((item, index) => {
+        container.innerHTML += `
+          <div class="item-card ${!item.discovered ? 'locked' : ''}" id="card-${item.id}">
+            <div class="item-icon" id="icon-${item.id}">${item.discovered ? item.icon : '❓'}</div>
+            <div class="item-details">
+              <div class="item-title">
+                <span id="name-${item.id}">${item.discovered ? item.name : '???'}</span> 
+                <span class="item-badge" id="count-${item.id}">x${item.count}</span>
+              </div>
+              <div class="item-desc" id="desc-${item.id}">
+                ${item.discovered ? item.desc : 'Débloque à ' + formatNum(item.cost * 0.5) + ' 🍔'}
+              </div>
+            </div>
+            <button class="buy-btn" id="btn-${item.id}" onclick="buyAuto(${index})">
+              <span id="cost-${item.id}">${formatNum(item.cost)}</span> 🍔
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function buyAuto(index) {
+      const item = autoItems[index];
+      if (burgers >= item.cost) {
+        burgers -= item.cost;
+        bp10s += item.add10s;
+        item.count++;
+        item.cost = Math.floor(item.cost * 1.25);
+        playSound('buy');
+        triggerShake();
+        updateUI();
+      }
+    }
+
+    function doPrestige() {
+      const gemsToGain = Math.floor(Math.sqrt(totalEarned / 5000000));
+      if (gemsToGain > 0) {
+        gems += gemsToGain;
+        gemMultiplier = 1 + (gems * 0.15); // +15% de bonus par gemme
+        burgers = 0;
+        bp10s = 0;
+        totalEarned = 0;
+
+        autoItems.forEach(item => { item.count = 0; item.discovered = false; });
+        autoItems[0].cost = 10; autoItems[1].cost = 50; autoItems[2].cost = 250;
+        autoItems[3].cost = 1200; autoItems[4].cost = 5000; autoItems[5].cost = 20000;
+        autoItems[6].cost = 90000; autoItems[7].cost = 400000; autoItems[8].cost = 2000000;
+
+        playSound('golden');
+        triggerShake();
+        createShop();
+        updateUI();
+      }
+    }
+
+    function formatNum(num) {
+      if (num < 10) return (Math.round(num * 10) / 10).toLocaleString();
+      return Math.floor(num).toLocaleString();
+    }
+
+    function updateUI() {
+      const currentBp10s = bp10s * frenzyMultiplier * gemMultiplier;
+      document.getElementById('burgers').innerText = formatNum(burgers);
+      document.getElementById('bp10s').innerText = formatNum(currentBp10s);
+      document.getElementById('bps').innerText = formatNum(currentBp10s * 10);
+
+      // Ascension / Prestige
+      const gemsToGain = Math.floor(Math.sqrt(totalEarned / 5000000));
+      const prestigeBtn = document.getElementById('prestige-btn');
+      if (gemsToGain > 0) {
+        prestigeBtn.style.display = 'block';
+        document.getElementById('gems-gain').innerText = gemsToGain;
+      } else {
+        prestigeBtn.style.display = 'none';
+      }
+
+      if (gems > 0) {
+        document.getElementById('prestige-display').style.display = 'block';
+        document.getElementById('gems-count').innerText = gems;
+        document.getElementById('gems-bonus').innerText = Math.round((gemMultiplier - 1) * 100);
+      }
+
+      autoItems.forEach(item => {
+        if (!item.discovered && totalEarned >= (item.cost * 0.5)) {
+          item.discovered = true;
+          const card = document.getElementById(`card-${item.id}`);
+          if (card) card.classList.remove('locked');
+          document.getElementById(`icon-${item.id}`).innerText = item.icon;
+          document.getElementById(`name-${item.id}`).innerText = item.name;
+          document.getElementById(`desc-${item.id}`).innerText = item.desc;
+        }
+
+        document.getElementById(`count-${item.id}`).innerText = 'x' + item.count;
+        document.getElementById(`cost-${item.id}`).innerText = formatNum(item.cost);
+        document.getElementById(`btn-${item.id}`).disabled = (burgers < item.cost);
+      });
+    }
+
+    // Boucle automatique (1/10s)
+    setInterval(() => {
+      const currentBp10s = bp10s * frenzyMultiplier * gemMultiplier;
+      if (currentBp10s > 0) {
+        burgers += currentBp10s;
+        totalEarned += currentBp10s;
+        handleBurgerRain(currentBp10s);
+        updateUI();
+      }
+    }, 100);
+
+    createShop();
+    updateUI();
+  </script>
+</body>
+</html>

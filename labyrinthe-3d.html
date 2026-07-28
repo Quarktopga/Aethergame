@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Labyrinthe 3D — Immersion Totale</title>
+<style>
+  :root{
+    --accent:#c9a96e;
+    --accent2:#e8d9b5;
+    --panel-bg:rgba(10,10,14,0.72);
+    --panel-border:rgba(201,169,110,0.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+    background:#000;
+    font-family:'Cinzel','Trajan Pro',Georgia,serif;
+    color:#eee;
+    user-select:none;-webkit-user-select:none;
+    touch-action:none;
+  }
+  #game-container{position:fixed;inset:0;}
+  canvas{display:block;outline:none;}
+
+  /* ---------- Loading Screen ---------- */
+  #loading-screen{
+    position:fixed;inset:0;z-index:100;
+    background:radial-gradient(ellipse at center,#1a1410 0%,#000 100%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    transition:opacity .8s ease;
+  }
+  #loading-screen.hidden{opacity:0;pointer-events:none;}
+  .loader-ring{
+    width:70px;height:70px;border-radius:50%;
+    border:3px solid rgba(201,169,110,0.15);
+    border-top-color:var(--accent);
+    animation:spin 1.1s linear infinite;
+    margin-bottom:22px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading-text{letter-spacing:3px;font-size:14px;color:var(--accent2);opacity:.85;text-transform:uppercase;}
+  #loading-bar-wrap{width:220px;height:3px;background:rgba(255,255,255,.08);margin-top:16px;border-radius:2px;overflow:hidden;}
+  #loading-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s ease;}
+
+  /* ---------- Menu Screen ---------- */
+  #menu-screen{
+    position:fixed;inset:0;z-index:90;
+    background:radial-gradient(ellipse at 50% 30%, #241c14 0%, #05050a 75%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:20px;overflow-y:auto;
+  }
+  #menu-screen.hidden{display:none;}
+  #game-title{
+    font-size:clamp(28px,6vw,54px);
+    letter-spacing:6px;
+    color:var(--accent2);
+    text-shadow:0 0 25px rgba(201,169,110,.5),0 0 60px rgba(201,169,110,.2);
+    margin:0 0 6px 0;
+    font-weight:700;
+  }
+  #game-subtitle{
+    color:var(--accent);opacity:.75;font-size:clamp(11px,2vw,14px);
+    letter-spacing:4px;text-transform:uppercase;margin-bottom:36px;
+  }
+  .theme-label{color:var(--accent2);letter-spacing:2px;font-size:13px;text-transform:uppercase;margin-bottom:14px;opacity:.85;}
+  #theme-grid{
+    display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:14px;
+    max-width:760px;width:100%;margin-bottom:30px;
+  }
+  @media (max-width:700px){#theme-grid{grid-template-columns:repeat(2,1fr);}}
+  .theme-card{
+    position:relative;border-radius:10px;overflow:hidden;cursor:pointer;
+    border:2px solid transparent;height:110px;
+    display:flex;align-items:flex-end;justify-content:center;
+    transition:transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    background-size:cover;
+  }
+  .theme-card:hover{transform:translateY(-4px);}
+  .theme-card.selected{border-color:var(--accent);box-shadow:0 0 22px rgba(201,169,110,.5);}
+  .theme-card span{
+    position:relative;z-index:2;color:#fff;font-size:12px;letter-spacing:1.5px;
+    padding:8px 6px;width:100%;text-align:center;
+    background:linear-gradient(to top, rgba(0,0,0,.85), transparent);
+    text-transform:uppercase;
+  }
+  .theme-thumb-garden{background:linear-gradient(160deg,#1e3a20,#0c1f0e 60%,#08140a);}
+  .theme-thumb-crypt{background:linear-gradient(160deg,#3a3229,#1a1712 60%,#0c0a08);}
+  .theme-thumb-egypt{background:linear-gradient(160deg,#6b4a24,#3a2712 60%,#1c130a);}
+  .theme-thumb-cyber{background:linear-gradient(160deg,#0f1830,#050a18 60%,#02040a);}
+
+  #play-btn{
+    padding:14px 46px;font-size:16px;letter-spacing:3px;text-transform:uppercase;
+    background:linear-gradient(180deg,var(--accent2),var(--accent));
+    color:#1a1408;border:none;border-radius:6px;cursor:pointer;font-weight:700;
+    box-shadow:0 6px 20px rgba(201,169,110,.35);
+    font-family:inherit;
+  }
+  #play-btn:active{transform:scale(.97);}
+  #menu-instructions{
+    margin-top:22px;font-size:12px;color:#999;max-width:480px;line-height:1.7;
+    letter-spacing:.5px;
+  }
+  #menu-instructions b{color:var(--accent2);}
+
+  /* ---------- Pointer Lock Blocker (desktop) ---------- */
+  #blocker{
+    position:fixed;inset:0;z-index:60;display:none;
+    background:rgba(0,0,0,.55);
+    align-items:center;justify-content:center;cursor:pointer;
+  }
+  #blocker.active{display:flex;}
+  #blocker-panel{
+    background:var(--panel-bg);border:1px solid var(--panel-border);
+    padding:28px 40px;border-radius:10px;text-align:center;
+  }
+  #blocker-panel h2{margin:0 0 10px;color:var(--accent2);letter-spacing:2px;font-size:18px;}
+  #blocker-panel p{margin:0;color:#bbb;font-size:13px;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;}
+  #hud.active{display:block;}
+  #crosshair{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:6px;height:6px;border-radius:50%;
+    background:rgba(255,255,255,.75);
+    box-shadow:0 0 6px rgba(0,0,0,.6);
+  }
+  #minimap-wrap{
+    position:absolute;top:16px;right:16px;
+    width:150px;height:150px;border-radius:10px;overflow:hidden;
+    border:1px solid var(--panel-border);
+    background:rgba(0,0,0,.55);
+    box-shadow:0 4px 18px rgba(0,0,0,.5);
+  }
+  #minimap{width:100%;height:100%;display:block;}
+  #topbar{
+    position:absolute;top:16px;left:16px;
+    background:var(--panel-bg);border:1px solid var(--panel-border);
+    border-radius:8px;padding:8px 14px;font-size:12px;letter-spacing:1.5px;
+    color:var(--accent2);text-transform:uppercase;
+  }
+  #topbar div{margin:2px 0;}
+  #timer-value,#theme-value{color:#fff;}
+
+  #hud-buttons{position:absolute;bottom:18px;right:16px;display:flex;gap:10px;pointer-events:auto;}
+  .hud-btn{
+    width:46px;height:46px;border-radius:50%;
+    background:var(--panel-bg);border:1px solid var(--panel-border);
+    display:flex;align-items:center;justify-content:center;color:var(--accent2);
+    font-size:18px;cursor:pointer;
+  }
+  .hud-btn:active{transform:scale(.92);}
+
+  /* ---------- Mobile joysticks ---------- */
+  #mobile-controls{position:fixed;inset:0;z-index:45;display:none;pointer-events:none;}
+  #mobile-controls.active{display:block;}
+  .joy-zone{position:absolute;bottom:0;width:45%;height:55%;pointer-events:auto;}
+  #joy-left{left:0;}
+  #joy-right{right:0;}
+  .joy-base{
+    position:absolute;width:100px;height:100px;border-radius:50%;
+    background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);
+    display:none;
+  }
+  .joy-knob{
+    position:absolute;width:46px;height:46px;border-radius:50%;
+    background:rgba(201,169,110,.55);border:1px solid rgba(255,255,255,.5);
+    left:50%;top:50%;transform:translate(-50%,-50%);
+  }
+  #jump-btn{
+    position:absolute;bottom:26px;right:26px;width:64px;height:64px;border-radius:50%;
+    background:rgba(201,169,110,.25);border:2px solid rgba(201,169,110,.5);
+    color:#fff;font-size:11px;letter-spacing:1px;text-transform:uppercase;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:46;
+  }
+
+  #fullscreen-btn{
+    position:fixed;top:16px;right:16px;z-index:50;
+    width:40px;height:40px;border-radius:8px;
+    background:var(--panel-bg);border:1px solid var(--panel-border);
+    color:var(--accent2);display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:16px;
+  }
+  #fullscreen-btn.hidden{display:none;}
+
+  /* ---------- Win screen ---------- */
+  #win-screen{
+    position:fixed;inset:0;z-index:95;display:none;
+    background:rgba(0,0,0,.82);
+    align-items:center;justify-content:center;flex-direction:column;text-align:center;
+  }
+  #win-screen.active{display:flex;}
+  #win-screen h1{color:var(--accent2);letter-spacing:5px;font-size:clamp(24px,5vw,40px);text-shadow:0 0 30px rgba(201,169,110,.6);}
+  #win-screen p{color:#ccc;font-size:14px;margin-bottom:26px;}
+  #win-screen button{
+    padding:12px 34px;margin:6px;border:none;border-radius:6px;cursor:pointer;
+    background:linear-gradient(180deg,var(--accent2),var(--accent));
+    color:#1a1408;font-weight:700;letter-spacing:2px;text-transform:uppercase;font-family:inherit;
+  }
+
+  /* ---------- Theme switch panel (in-game) ---------- */
+  #theme-switch-panel{
+    position:fixed;z-index:55;top:0;right:0;height:100%;width:230px;
+    background:var(--panel-bg);border-left:1px solid var(--panel-border);
+    transform:translateX(100%);transition:transform .3s ease;
+    padding:70px 16px 16px;pointer-events:auto;
+  }
+  #theme-switch-panel.active{transform:translateX(0);}
+  #theme-switch-panel h3{color:var(--accent2);font-size:13px;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+  .theme-switch-item{
+    padding:10px 12px;margin-bottom:8px;border-radius:6px;cursor:pointer;
+    background:rgba(255,255,255,.04);border:1px solid transparent;
+    color:#ddd;font-size:12px;letter-spacing:1px;text-transform:uppercase;
+  }
+  .theme-switch-item.active{border-color:var(--accent);color:var(--accent2);background:rgba(201,169,110,.12);}
+
+  #mute-indicator{
+    position:absolute;bottom:18px;left:16px;pointer-events:auto;
+  }
+
+  @media (orientation:portrait) and (max-height:500px){
+    #minimap-wrap{width:110px;height:110px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="loader-ring"></div>
+  <div id="loading-text">Génération du labyrinthe…</div>
+  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+</div>
+
+<div id="menu-screen">
+  <div id="game-title">LABYRINTHE 3D</div>
+  <div id="game-subtitle">Immersion Totale</div>
+  <div class="theme-label">Choisissez votre royaume</div>
+  <div id="theme-grid">
+    <div class="theme-card theme-thumb-garden selected" data-theme="garden"><span>Jardin Royal</span></div>
+    <div class="theme-card theme-thumb-crypt" data-theme="crypt"><span>Crypte Médiévale</span></div>
+    <div class="theme-card theme-thumb-egypt" data-theme="egypt"><span>Temple Égyptien</span></div>
+    <div class="theme-card theme-thumb-cyber" data-theme="cyber"><span>Station Cyberpunk</span></div>
+  </div>
+  <button id="play-btn">Entrer</button>
+  <div id="menu-instructions">
+    <span id="instr-desktop"><b>Z Q S D</b> ou flèches pour se déplacer · <b>Souris</b> pour regarder · <b>Clic</b> pour verrouiller la vue · <b>M</b> pour couper le son</span>
+    <span id="instr-mobile" style="display:none;">Joystick gauche pour vous déplacer, joystick droit pour regarder. Trouvez la sortie lumineuse !</span>
+  </div>
+</div>
+
+<div id="blocker">
+  <div id="blocker-panel">
+    <h2>Vue verrouillée</h2>
+    <p>Cliquez pour reprendre le contrôle de la caméra</p>
+  </div>
+</div>
+
+<div id="game-container"></div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="topbar">
+    <div>Thème : <span id="theme-value">—</span></div>
+    <div>Temps : <span id="timer-value">00:00</span></div>
+  </div>
+  <div id="minimap-wrap"><canvas id="minimap"></canvas></div>
+  <div id="hud-buttons">
+    <div class="hud-btn" id="theme-toggle-btn" title="Changer de thème">⚙</div>
+    <div class="hud-btn" id="mute-btn" title="Son">🔊</div>
+  </div>
+  <div id="theme-switch-panel">
+    <h3>Changer d'ambiance</h3>
+    <div class="theme-switch-item" data-theme="garden">Jardin Royal</div>
+    <div class="theme-switch-item" data-theme="crypt">Crypte Médiévale</div>
+    <div class="theme-switch-item" data-theme="egypt">Temple Égyptien</div>
+    <div class="theme-switch-item" data-theme="cyber">Station Cyberpunk</div>
+  </div>
+</div>
+
+<div id="mobile-controls">
+  <div class="joy-zone" id="joy-left"><div class="joy-base" id="joy-left-base"><div class="joy-knob" id="joy-left-knob"></div></div></div>
+  <div class="joy-zone" id="joy-right"><div class="joy-base" id="joy-right-base"><div class="joy-knob" id="joy-right-knob"></div></div></div>
+  <div id="jump-btn">SPRINT</div>
+</div>
+
+<div id="fullscreen-btn">⛶</div>
+
+<div id="win-screen">
+  <h1>🏆 Sortie Trouvée !</h1>
+  <p id="win-time">Temps : 00:00</p>
+  <button id="replay-btn">Nouveau Labyrinthe</button>
+  <button id="menu-btn">Menu</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+<script>
+'use strict';
+/* ============================================================================
+   LABYRINTHE 3D — Moteur de jeu complet en un seul fichier
+   ============================================================================ */
+/* ---------------------------------------------------------------------------
+   0. CONFIG & ÉTAT GLOBAL
+--------------------------------------------------------------------------- */
+const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+
+const MAZE_SIZE   = 13;     // nombre de cellules (impaire pour un centre net)
+const CELL_SIZE   = 4.2;    // taille d'une cellule en unités monde
+const WALL_HEIGHT = 3.4;
+const WALL_THICK  = 0.28;
+const PLAYER_RADIUS = 0.32;
+const EYE_HEIGHT  = 1.68;
+
+const STATE = {
+  running: false,
+  paused: false,
+  currentTheme: 'garden',
+  startTime: 0,
+  elapsed: 0,
+  muted: false,
+  visited: new Set(),
+  won: false
+};
+
+const KEY_MAP = {
+  forward: ['KeyW','KeyZ','ArrowUp'],
+  back:    ['KeyS','ArrowDown'],
+  left:    ['KeyA','KeyQ','ArrowLeft'],
+  right:   ['KeyD','ArrowRight']
+};
+
+/* ---------------------------------------------------------------------------
+   1. GÉNÉRATION DU LABYRINTHE (Recursive Backtracker)
+--------------------------------------------------------------------------- */
+function generateMaze(size){
+  const grid = [];
+  for(let x=0;x<size;x++){
+    grid.push([]);
+    for(let y=0;y<size;y++){
+      grid[x].push({N:true,S:true,E:true,W:true,visited:false,x,y});
+    }
+  }
+  const stack = [];
+  let current = grid[0][0];
+  current.visited = true;
+  let visitedCount = 1;
+  const total = size*size;
+
+  function neighbors(cell){
+    const list = [];
+    const {x,y} = cell;
+    if(y>0 && !grid[x][y-1].visited) list.push([grid[x][y-1],'N']);
+    if(y<size-1 && !grid[x][y+1].visited) list.push([grid[x][y+1],'S']);
+    if(x>0 && !grid[x-1][y].visited) list.push([grid[x-1][y],'W']);
+    if(x<size-1 && !grid[x+1][y].visited) list.push([grid[x+1][y],'E']);
+    return list;
+  }
+  const OPPOSITE = {N:'S',S:'N',E:'W',W:'E'};
+
+  while(visitedCount < total){
+    const options = neighbors(current);
+    if(options.length > 0){
+      const [next, dir] = options[Math.floor(Math.random()*options.length)];
+      current[dir] = false;
+      next[OPPOSITE[dir]] = false;
+      next.visited = true;
+      visitedCount++;
+      stack.push(current);
+      current = next;
+    } else {
+      current = stack.pop();
+    }
+  }
+  // reset visited flag (used for pathfinding/fog later independently)
+  for(let x=0;x<size;x++) for(let y=0;y<size;y++) grid[x][y].visited = false;
+  return grid;
+}
+
+// Trouve la cellule la plus éloignée de (0,0) via BFS -> position de sortie
+function findExit(grid, size){
+  const dist = Array.from({length:size},()=>new Array(size).fill(-1));
+  const queue = [[0,0]];
+  dist[0][0] = 0;
+  let farthest = {x:0,y:0,d:0};
+  while(queue.length){
+    const [x,y] = queue.shift();
+    const d = dist[x][y];
+    const cell = grid[x][y];
+    const dirs = [
+      ['N',x,y-1],['S',x,y+1],['E',x+1,y],['W',x-1,y]
+    ];
+    for(const [dir,nx,ny] of dirs){
+      if(nx<0||ny<0||nx>=size||ny>=size) continue;
+      if(cell[dir]) continue; // mur présent
+      if(dist[nx][ny] !== -1) continue;
+      dist[nx][ny] = d+1;
+      if(d+1 > farthest.d) farthest = {x:nx,y:ny,d:d+1};
+      queue.push([nx,ny]);
+    }
+  }
+  return farthest;
+}
+
+/* ---------------------------------------------------------------------------
+   2. TEXTURES PROCÉDURALES (Canvas2D -> THREE.CanvasTexture)
+--------------------------------------------------------------------------- */
+function makeCanvas(size=256){
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  return c;
+}
+function toTexture(canvas, repeat=[1,1]){
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.anisotropy = 4;
+  return tex;
+}
+function rand(a,b){ return a + Math.random()*(b-a); }
+
+/* ---- Jardin Royal : haies d'if ---- */
+function texHedgeWall(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0,'#1c3a1e'); grad.addColorStop(1,'#0d220f');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<900;i++){
+    const x = Math.random()*256, y = Math.random()*256;
+    const r = rand(2,5);
+    const shade = rand(-25,25);
+    const g = Math.max(20,Math.min(90, 60+shade));
+    ctx.fillStyle = `rgba(${20+shade*0.3|0},${g},${20+shade*0.3|0},0.85)`;
+    ctx.beginPath(); ctx.ellipse(x,y,r,r*rand(0.6,1.2),Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+  }
+  // quelques brindilles / branches
+  ctx.strokeStyle = 'rgba(20,15,10,0.35)';
+  for(let i=0;i<25;i++){
+    ctx.beginPath();
+    const x=Math.random()*256,y=Math.random()*256;
+    ctx.moveTo(x,y); ctx.lineTo(x+rand(-14,14),y+rand(-14,14)); ctx.lineWidth=1; ctx.stroke();
+  }
+  return c;
+}
+function texGrassFloor(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#2c4a1f'; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<1400;i++){
+    const x=Math.random()*256,y=Math.random()*256;
+    const g = rand(50,110);
+    ctx.fillStyle = `rgba(${g*0.4|0},${g},${g*0.3|0},0.5)`;
+    ctx.fillRect(x,y,rand(1,3),rand(1,3));
+  }
+  // chemin de terre subtil par endroits
+  for(let i=0;i<12;i++){
+    const x=Math.random()*256,y=Math.random()*256;
+    ctx.fillStyle='rgba(90,70,45,0.15)';
+    ctx.beginPath(); ctx.ellipse(x,y,rand(10,25),rand(6,14),Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+  }
+  return c;
+}
+
+/* ---- Crypte Médiévale : pierre usée ---- */
+function texStoneWall(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#4a4238'; ctx.fillRect(0,0,256,256);
+  const bw=64,bh=32;
+  for(let row=0;row*bh<256+bh;row++){
+    const offset = (row%2===0)?0:bw/2;
+    for(let col=-1;col*bw<256+bw;col++){
+      const x = col*bw+offset, y = row*bh;
+      const shade = rand(-22,18);
+      const base = 74+shade;
+      ctx.fillStyle = `rgb(${base|0},${(base-6)|0},${(base-14)|0})`;
+      ctx.fillRect(x+1,y+1,bw-2,bh-2);
+      // texture bruitée dans chaque bloc
+      for(let n=0;n<10;n++){
+        ctx.fillStyle = `rgba(0,0,0,${rand(0.03,0.12)})`;
+        ctx.fillRect(x+Math.random()*bw, y+Math.random()*bh, rand(3,8), rand(2,5));
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgba(15,12,10,0.55)'; ctx.lineWidth=2;
+  for(let row=0;row*bh<256+bh;row++){
+    const offset=(row%2===0)?0:bw/2;
+    ctx.beginPath(); ctx.moveTo(0,row*bh); ctx.lineTo(256,row*bh); ctx.stroke();
+    for(let col=-1;col*bw<256+bw;col++){
+      ctx.beginPath(); ctx.moveTo(col*bw+offset,row*bh); ctx.lineTo(col*bw+offset,row*bh+bh); ctx.stroke();
+    }
+  }
+  return c;
+}
+function texSlateFloor(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#2b2c30'; ctx.fillRect(0,0,256,256);
+  const s=64;
+  for(let row=0;row<4;row++) for(let col=0;col<4;col++){
+    const shade = rand(-14,14);
+    const base = 42+shade;
+    ctx.fillStyle = `rgb(${base|0},${(base+2)|0},${(base+5)|0})`;
+    ctx.fillRect(col*s+1,row*s+1,s-2,s-2);
+  }
+  ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=2;
+  for(let i=0;i<=4;i++){
+    ctx.beginPath(); ctx.moveTo(i*s,0); ctx.lineTo(i*s,256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,i*s); ctx.lineTo(256,i*s); ctx.stroke();
+  }
+  return c;
+}
+
+/* ---- Temple Égyptien : grès gravé ---- */
+function texSandstoneWall(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0,'#c9a668'); grad.addColorStop(1,'#a5813f');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<600;i++){
+    ctx.fillStyle = `rgba(${rand(90,60)|0},${rand(70,45)|0},${rand(30,15)|0},0.08)`;
+    ctx.fillRect(Math.random()*256,Math.random()*256,rand(2,6),rand(2,6));
+  }
+  // hiéroglyphes stylisés (formes géométriques simples)
+  ctx.strokeStyle = 'rgba(70,45,20,0.55)'; ctx.lineWidth=2;
+  for(let i=0;i<6;i++){
+    const x = 30+ (i%3)*80, y = 40 + Math.floor(i/3)*110;
+    ctx.save(); ctx.translate(x,y);
+    const shape = Math.floor(Math.random()*4);
+    ctx.beginPath();
+    if(shape===0){ ctx.rect(-10,-16,20,32); }
+    else if(shape===1){ ctx.moveTo(0,-16); ctx.lineTo(14,10); ctx.lineTo(-14,10); ctx.closePath(); }
+    else if(shape===2){ ctx.ellipse(0,0,12,18,0,0,Math.PI*2); }
+    else { ctx.moveTo(-12,-12); ctx.lineTo(12,12); ctx.moveTo(12,-12); ctx.lineTo(-12,12); }
+    ctx.stroke();
+    ctx.restore();
+  }
+  return c;
+}
+function texSandFloor(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#c7a35f'; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<2000;i++){
+    const g = rand(-20,20);
+    ctx.fillStyle = `rgba(${200+g|0},${165+g|0},${95+g|0},0.5)`;
+    ctx.fillRect(Math.random()*256,Math.random()*256,1,1);
+  }
+  for(let i=0;i<10;i++){
+    ctx.strokeStyle='rgba(150,110,50,0.2)'; ctx.lineWidth=rand(4,10);
+    ctx.beginPath();
+    ctx.moveTo(Math.random()*256,Math.random()*256);
+    ctx.quadraticCurveTo(Math.random()*256,Math.random()*256,Math.random()*256,Math.random()*256);
+    ctx.stroke();
+  }
+  return c;
+}
+
+/* ---- Station Cyberpunk : métal + néons ---- */
+function texMetalWall(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#12151c'; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<300;i++){
+    const g = rand(15,45);
+    ctx.fillStyle = `rgba(${g},${g+4},${g+10},0.4)`;
+    ctx.fillRect(Math.random()*256,Math.random()*256,rand(20,60),rand(2,4));
+  }
+  // panneaux
+  ctx.strokeStyle='rgba(60,70,90,0.5)'; ctx.lineWidth=2;
+  for(let i=0;i<=4;i++){ ctx.beginPath(); ctx.moveTo(i*64,0); ctx.lineTo(i*64,256); ctx.stroke(); }
+  // néon
+  const neonColors = ['#00eaff','#ff2ad4','#7dff5c'];
+  const nc = neonColors[Math.floor(Math.random()*neonColors.length)];
+  ctx.strokeStyle = nc; ctx.lineWidth=3; ctx.shadowColor=nc; ctx.shadowBlur=14;
+  ctx.beginPath();
+  const ny = rand(60,200);
+  ctx.moveTo(0,ny); ctx.lineTo(256,ny+rand(-20,20));
+  ctx.stroke();
+  ctx.shadowBlur=0;
+  return c;
+}
+function texReflectiveFloor(){
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0,'#0a0c12'); grad.addColorStop(1,'#171a24');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,256,256);
+  ctx.strokeStyle='rgba(0,220,255,0.25)'; ctx.lineWidth=1.5;
+  for(let i=0;i<=8;i++){
+    ctx.beginPath(); ctx.moveTo(i*32,0); ctx.lineTo(i*32,256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,i*32); ctx.lineTo(256,i*32); ctx.stroke();
+  }
+  for(let i=0;i<40;i++){
+    ctx.fillStyle='rgba(255,255,255,0.04)';
+    ctx.fillRect(Math.random()*256,Math.random()*256,rand(10,50),1);
+  }
+  return c;
+}
+
+/* ---------------------------------------------------------------------------
+   3. DÉFINITION DES THÈMES
+--------------------------------------------------------------------------- */
+const THEMES = {
+  garden: {
+    label: 'Jardin Royal',
+    wallTex: texHedgeWall, floorTex: texGrassFloor,
+    wallColor: 0x6f8f5e, floorColor: 0x4a6b34, ceilColor: 0x9fd3ff,
+    fogColor: 0xbfe3c0, fogNear: 4, fogFar: 34,
+    ambient: 0x9fc79f, ambientIntensity: 0.85,
+    hemiSky: 0xdcefff, hemiGround: 0x2f4a22, hemiIntensity: 0.6,
+    torchLight: 0xffdca8, useSunlight: true,
+    accentColor: '#8fd18f',
+    landmarkBg: '#274f22', landmarkFg: '#e8f0d8',
+    musicUrls: [
+      'https://cdn.pixabay.com/audio/2022/05/27/audio_1808fbf07a.mp3'
+    ],
+    synthMood: 'major'
+  },
+  crypt: {
+    label: 'Crypte Médiévale',
+    wallTex: texStoneWall, floorTex: texSlateFloor,
+    wallColor: 0x8c8579, floorColor: 0x45464b, ceilColor: 0x0a0a0c,
+    fogColor: 0x0a0a0d, fogNear: 2.5, fogFar: 22,
+    ambient: 0x2a2a33, ambientIntensity: 0.35,
+    hemiSky: 0x1a1a22, hemiGround: 0x050505, hemiIntensity: 0.25,
+    torchLight: 0xff9d47, useSunlight: false,
+    accentColor: '#ff9d47',
+    landmarkBg: '#2a231a', landmarkFg: '#d8c8a0',
+    musicUrls: [
+      'https://cdn.pixabay.com/audio/2022/03/10/audio_c8e70c5d0d.mp3'
+    ],
+    synthMood: 'minor'
+  },
+  egypt: {
+    label: 'Temple Égyptien',
+    wallTex: texSandstoneWall, floorTex: texSandFloor,
+    wallColor: 0xcaa568, floorColor: 0xc7a35f, ceilColor: 0x1a1208,
+    fogColor: 0x3a2c14, fogNear: 3, fogFar: 26,
+    ambient: 0x7a5c30, ambientIntensity: 0.5,
+    hemiSky: 0x8a6a3a, hemiGround: 0x2a1c0a, hemiIntensity: 0.4,
+    torchLight: 0xffb35c, useSunlight: false,
+    accentColor: '#ffcf7a',
+    landmarkBg: '#4a3418', landmarkFg: '#f0d9a0',
+    musicUrls: [
+      'https://cdn.pixabay.com/audio/2021/11/25/audio_00fa5b4a1e.mp3'
+    ],
+    synthMood: 'phrygian'
+  },
+  cyber: {
+    label: 'Station Cyberpunk',
+    wallTex: texMetalWall, floorTex: texReflectiveFloor,
+    wallColor: 0x555a66, floorColor: 0x33384a, ceilColor: 0x02030a,
+    fogColor: 0x05050c, fogNear: 2, fogFar: 20,
+    ambient: 0x1a1a2e, ambientIntensity: 0.4,
+    hemiSky: 0x1c2a44, hemiGround: 0x05050a, hemiIntensity: 0.35,
+    torchLight: 0x33e8ff, useSunlight: false,
+    accentColor: '#33e8ff',
+    landmarkBg: '#0a0e1a', landmarkFg: '#33e8ff',
+    musicUrls: [
+      'https://cdn.pixabay.com/audio/2022/08/02/audio_884fe92c21.mp3'
+    ],
+    synthMood: 'cyber'
+  }
+};
+
+function texLandmark(theme, glyph){
+  const t = THEMES[theme];
+  const c = makeCanvas(256), ctx = c.getContext('2d');
+  ctx.fillStyle = t.landmarkBg; ctx.fillRect(0,0,256,256);
+  ctx.strokeStyle = t.landmarkFg; ctx.lineWidth = 6;
+  ctx.strokeRect(14,14,228,228);
+  ctx.fillStyle = t.landmarkFg;
+  ctx.font = 'bold 120px serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.globalAlpha = 0.9;
+  ctx.fillText(glyph, 128, 138);
+  ctx.globalAlpha = 1;
+  return c;
+}
+
+/* ---------------------------------------------------------------------------
+   4. INITIALISATION THREE.JS
+--------------------------------------------------------------------------- */
+const container = document.getElementById('game-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.05, 60);
+camera.position.set(0, 0, 0);
+// Le "rig" porte la véritable position du joueur dans le labyrinthe (X,Z + hauteur des yeux).
+// La caméra, elle, reste un enfant local : ses offsets locaux ne servent qu'au head-bobbing,
+// ce qui évite tout conflit entre déplacement réel et balancier visuel.
+const playerRig = new THREE.Object3D();
+playerRig.position.set(0, EYE_HEIGHT, 0);
+playerRig.add(camera);
+scene.add(playerRig);
+
+let ambientLight, hemiLight, sunLight;
+function setupLights(theme){
+  if(ambientLight) scene.remove(ambientLight);
+  if(hemiLight) scene.remove(hemiLight);
+  if(sunLight) scene.remove(sunLight);
+  ambientLight = new THREE.AmbientLight(theme.ambient, theme.ambientIntensity);
+  hemiLight = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
+  scene.add(ambientLight, hemiLight);
+  if(theme.useSunlight){
+    sunLight = new THREE.DirectionalLight(0xfff2d8, 0.9);
+    sunLight.position.set(20, 30, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024,1024);
+    sunLight.shadow.camera.left = -30; sunLight.shadow.camera.right = 30;
+    sunLight.shadow.camera.top = 30; sunLight.shadow.camera.bottom = -30;
+    scene.add(sunLight);
+  }
+}
+
+function applyFog(theme){
+  scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
+  scene.background = new THREE.Color(theme.fogColor);
+  renderer.setClearColor(theme.fogColor);
+}
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ---------------------------------------------------------------------------
+   5. CONSTRUCTION DU MONDE 3D
+--------------------------------------------------------------------------- */
+let mazeGroup = new THREE.Group();
+scene.add(mazeGroup);
+let wallBoxes = [];      // collisions {minX,maxX,minZ,maxZ}
+let torches = [];        // {light, sprite, flicker}
+let junctionTiles = [];
+let exitWorldPos = new THREE.Vector3();
+let halfExtent = 0;
+
+function worldX(cx){ return cx*CELL_SIZE - halfExtent; }
+function worldZ(cy){ return cy*CELL_SIZE - halfExtent; }
+
+function flameSpriteTexture(colorHex){
+  const c = makeCanvas(64), ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32,32,2,32,32,30);
+  const col = new THREE.Color(colorHex);
+  grad.addColorStop(0,'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.35, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.9)`);
+  grad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+
+function addTorch(position, colorHex){
+  const light = new THREE.PointLight(colorHex, 1.4, 9, 2);
+  light.position.copy(position);
+  scene.add(light);
+
+  const spriteMat = new THREE.SpriteMaterial({ map: flameSpriteTexture(colorHex), transparent:true, depthWrite:false, blending: THREE.AdditiveBlending });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.position.copy(position);
+  sprite.scale.set(0.45,0.45,0.45);
+  scene.add(sprite);
+
+  torches.push({ light, sprite, baseIntensity: light.intensity, phase: Math.random()*Math.PI*2, position: position.clone() });
+}
+
+function addLandmarkPlane(cx, cz, wallWorldX, wallWorldZ, facing, themeKey){
+  const glyphs = { garden:'🌿', crypt:'☠', egypt:'𓂀', cyber:'⚡' };
+  const glyphSets = { garden:['🌿','🌳','🍃'], crypt:['☠','🗡','⚱'], egypt:['𓂀','𓅓','𓆣'], cyber:['⚡','⌬','✦'] };
+  const g = glyphSets[themeKey][Math.floor(Math.random()*glyphSets[themeKey].length)];
+  const tex = new THREE.CanvasTexture(texLandmark(themeKey, g));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent:false });
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1), mat);
+  plane.position.set(wallWorldX, 1.7, wallWorldZ);
+  plane.rotation.y = facing;
+  mazeGroup.add(plane);
+}
+
+function addJunctionTile(cx, cz, accentColor){
+  const geo = new THREE.RingGeometry(0.5, 0.75, 24);
+  const mat = new THREE.MeshBasicMaterial({ color: accentColor, transparent:true, opacity:0.35, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.rotation.x = -Math.PI/2;
+  ring.position.set(cx, 0.02, cz);
+  mazeGroup.add(ring);
+  junctionTiles.push(ring);
+}
+
+function buildMazeWorld(themeKey, grid, size, exitCell){
+  const theme = THEMES[themeKey];
+
+  // nettoyage
+  scene.remove(mazeGroup);
+  mazeGroup = new THREE.Group();
+  scene.add(mazeGroup);
+  torches.forEach(t=>{ scene.remove(t.light); scene.remove(t.sprite); });
+  torches = [];
+  junctionTiles = [];
+  wallBoxes = [];
+  halfExtent = (size-1)*CELL_SIZE/2;
+
+  setupLights(theme);
+  applyFog(theme);
+
+  const wallTexture = toTexture(theme.wallTex(), [1,1]);
+  const wallMaterial = new THREE.MeshStandardMaterial({ map: wallTexture, roughness:0.92, metalness: themeKey==='cyber'?0.35:0.05 });
+  const floorTexture = toTexture(theme.floorTex(), [size*0.9, size*0.9]);
+  const floorMaterial = new THREE.MeshStandardMaterial({ map: floorTexture, roughness: themeKey==='cyber'?0.35:0.95, metalness: themeKey==='cyber'?0.6:0.0 });
+
+  const horizMatrices = [], vertMatrices = [];
+  const horizGeo = new THREE.BoxGeometry(CELL_SIZE+WALL_THICK, WALL_HEIGHT, WALL_THICK);
+  const vertGeo  = new THREE.BoxGeometry(WALL_THICK, WALL_HEIGHT, CELL_SIZE+WALL_THICK);
+  const dummy = new THREE.Object3D();
+  const landmarkCandidates = [];
+
+  function pushHoriz(x,y,wz){
+    dummy.position.set(worldX(x), WALL_HEIGHT/2, wz);
+    dummy.updateMatrix();
+    horizMatrices.push(dummy.matrix.clone());
+    wallBoxes.push({minX: worldX(x)-CELL_SIZE/2-WALL_THICK/2, maxX: worldX(x)+CELL_SIZE/2+WALL_THICK/2, minZ: wz-WALL_THICK/2, maxZ: wz+WALL_THICK/2});
+    landmarkCandidates.push({wx: worldX(x), wz: wz + (wz<worldZ(y)?0.16:-0.16), facing: (wz<worldZ(y)) ? 0 : Math.PI});
+  }
+  function pushVert(x,y,wx){
+    dummy.position.set(wx, WALL_HEIGHT/2, worldZ(y));
+    dummy.updateMatrix();
+    vertMatrices.push(dummy.matrix.clone());
+    wallBoxes.push({minX: wx-WALL_THICK/2, maxX: wx+WALL_THICK/2, minZ: worldZ(y)-CELL_SIZE/2-WALL_THICK/2, maxZ: worldZ(y)+CELL_SIZE/2+WALL_THICK/2});
+    landmarkCandidates.push({wx: wx + (wx<worldX(x)?0.16:-0.16), wz: worldZ(y), facing: (wx<worldX(x)) ? Math.PI/2 : -Math.PI/2});
+  }
+
+  for(let x=0;x<size;x++){
+    for(let y=0;y<size;y++){
+      const cell = grid[x][y];
+      if(cell.N) pushHoriz(x,y, worldZ(y)-CELL_SIZE/2);
+      if(cell.W) pushVert(x,y, worldX(x)-CELL_SIZE/2);
+      if(x===size-1 && cell.E) pushVert(x,y, worldX(x)+CELL_SIZE/2);
+      if(y===size-1 && cell.S) pushHoriz(x,y, worldZ(y)+CELL_SIZE/2);
+    }
+  }
+
+  const horizMesh = new THREE.InstancedMesh(horizGeo, wallMaterial, horizMatrices.length);
+  horizMatrices.forEach((m,i)=>horizMesh.setMatrixAt(i,m));
+  horizMesh.castShadow = horizMesh.receiveShadow = true;
+  mazeGroup.add(horizMesh);
+
+  const vertMesh = new THREE.InstancedMesh(vertGeo, wallMaterial, vertMatrices.length);
+  vertMatrices.forEach((m,i)=>vertMesh.setMatrixAt(i,m));
+  vertMesh.castShadow = vertMesh.receiveShadow = true;
+  mazeGroup.add(vertMesh);
+
+  // Sol
+  const floorSize = size*CELL_SIZE + CELL_SIZE;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), floorMaterial);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  mazeGroup.add(floor);
+
+  // Plafond (sauf jardin = ciel ouvert)
+  if(themeKey !== 'garden'){
+    const ceilMat = new THREE.MeshStandardMaterial({ color: theme.ceilColor, roughness:1 });
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), ceilMat);
+    ceil.rotation.x = Math.PI/2;
+    ceil.position.y = WALL_HEIGHT;
+    mazeGroup.add(ceil);
+  }
+
+  // Torches réparties le long des couloirs
+  const torchColor = theme.torchLight;
+  const shuffled = landmarkCandidates.slice().sort(()=>Math.random()-0.5);
+  const torchSpots = shuffled.slice(0, Math.min(22, Math.floor(shuffled.length*0.12)));
+  torchSpots.forEach(spot=>{
+    addTorch(new THREE.Vector3(spot.wx, 1.9, spot.wz), torchColor);
+  });
+
+  // Landmarks (fresques/plaques) sur d'autres murs
+  const landmarkSpots = shuffled.slice(torchSpots.length, torchSpots.length + 10);
+  landmarkSpots.forEach(spot=>{
+    addLandmarkPlane(0,0, spot.wx, spot.wz, spot.facing, themeKey);
+  });
+
+  // Dalles spéciales aux intersections (cellules avec 3+ passages ouverts)
+  for(let x=0;x<size;x++){
+    for(let y=0;y<size;y++){
+      const cell = grid[x][y];
+      const openings = (cell.N?0:1)+(cell.S?0:1)+(cell.E?0:1)+(cell.W?0:1);
+      if(openings >= 3){
+        addJunctionTile(worldX(x), worldZ(y), theme.accentColor);
+      }
+    }
+  }
+
+  // Portail de sortie
+  exitWorldPos.set(worldX(exitCell.x), 0, worldZ(exitCell.y));
+  const portalLight = new THREE.PointLight(theme.accentColor, 2.2, 12, 2);
+  portalLight.position.set(exitWorldPos.x, 1.6, exitWorldPos.z);
+  mazeGroup.add(portalLight);
+  const portalGeo = new THREE.CylinderGeometry(0.7, 0.9, 2.6, 20, 1, true);
+  const portalMat = new THREE.MeshBasicMaterial({ color: theme.accentColor, transparent:true, opacity:0.35, side: THREE.DoubleSide });
+  const portal = new THREE.Mesh(portalGeo, portalMat);
+  portal.position.set(exitWorldPos.x, 1.3, exitWorldPos.z);
+  portal.userData.isPortal = true;
+  mazeGroup.add(portal);
+  mazeGroup.userData.portal = portal;
+
+  return { startPos: new THREE.Vector3(worldX(0), EYE_HEIGHT, worldZ(0)) };
+}
+
+/* ---------------------------------------------------------------------------
+   6. SYSTÈME AUDIO (musique de fond + SFX 3D + fallback synthétiseur)
+--------------------------------------------------------------------------- */
+const listener = new THREE.AudioListener();
+camera.add(listener);
+
+const AudioSys = {
+  ctx: listener.context,
+  currentMusic: null,     // THREE.Audio en cours
+  currentGain: null,
+  synthNodes: null,       // { oscillators, gain, interval } si fallback actif
+  footstepBuffer: null,
+  crackleBuffer: null,
+  masterMuted: false,
+};
+
+// ---- Génération de bruit blanc / rose pour SFX procéduraux ----
+function makeNoiseBuffer(duration=1, type='white'){
+  const ctx = AudioSys.ctx;
+  const len = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for(let i=0;i<len;i++){
+    const white = Math.random()*2-1;
+    if(type==='pink'){
+      last = (last + 0.04*white) / 1.04;
+      data[i] = last*3.2;
+    } else {
+      data[i] = white;
+    }
+  }
+  return buffer;
+}
+
+AudioSys.crackleBuffer = makeNoiseBuffer(2, 'pink');
+AudioSys.footstepBuffer = makeNoiseBuffer(0.18, 'white');
+
+// ---- Craquement de torches (audio 3D positionnel) ----
+function attachTorchAudio(torch){
+  if(STATE.muted) return;
+  try{
+    const posAudio = new THREE.PositionalAudio(listener);
+    posAudio.setBuffer(AudioSys.crackleBuffer);
+    posAudio.setLoop(true);
+    posAudio.setRefDistance(2.2);
+    posAudio.setRolloffFactor(2.2);
+    posAudio.setVolume(0.22);
+    posAudio.filter = AudioSys.ctx.createBiquadFilter();
+    posAudio.filter.type = 'lowpass';
+    posAudio.filter.frequency.value = 1800;
+    posAudio.setFilter(posAudio.filter);
+    posAudio.position.copy(torch.position);
+    scene.add(posAudio);
+    posAudio.play();
+    torch.audio = posAudio;
+  }catch(e){ /* audio indisponible */ }
+}
+
+// ---- Pas du joueur ----
+let lastFootstepTime = 0;
+function playFootstep(){
+  if(STATE.muted) return;
+  const ctx = AudioSys.ctx;
+  const src = ctx.createBufferSource();
+  src.buffer = AudioSys.footstepBuffer;
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 900 + Math.random()*300;
+  gain.gain.value = 0.16;
+  gain.gain.setTargetAtTime(0, ctx.currentTime+0.02, 0.05);
+  src.playbackRate.value = 0.85 + Math.random()*0.3;
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start();
+}
+
+// ---- Musique de fond : chargement MP3 avec fallback synthé ----
+function stopSynth(){
+  if(AudioSys.synthNodes){
+    clearInterval(AudioSys.synthNodes.interval);
+    try{ AudioSys.synthNodes.gain.gain.setTargetAtTime(0, AudioSys.ctx.currentTime, 0.6); }catch(e){}
+    setTimeout(()=>{ try{ AudioSys.synthNodes.oscillators.forEach(o=>o.stop()); }catch(e){} }, 900);
+    AudioSys.synthNodes = null;
+  }
+}
+
+const CHORD_SETS = {
+  major:    [[261.6,329.6,392.0],[293.7,349.2,440.0],[220.0,277.2,329.6],[246.9,311.1,392.0]],
+  minor:    [[220.0,261.6,329.6],[196.0,233.1,293.7],[174.6,207.7,261.6],[196.0,246.9,293.7]],
+  phrygian: [[220.0,246.9,329.6],[196.0,233.1,293.7],[174.6,220.0,261.6],[164.8,207.7,246.9]],
+  cyber:    [[110.0,164.8,220.0],[98.0,146.8,220.0],[87.3,130.8,196.0],[110.0,146.8,196.0]]
+};
+
+function startSynthAmbient(mood, targetVolume){
+  stopSynth();
+  const ctx = AudioSys.ctx;
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = 0;
+  masterGain.connect(ctx.destination);
+  masterGain.gain.setTargetAtTime(targetVolume, ctx.currentTime, 1.4);
+
+  const chords = CHORD_SETS[mood] || CHORD_SETS.minor;
+  const oscillators = [];
+  let chordIndex = 0;
+
+  function playChord(freqs){
+    freqs.forEach((f,i)=>{
+      const osc = ctx.createOscillator();
+      osc.type = mood==='cyber' ? 'sawtooth' : 'sine';
+      osc.frequency.value = f * (i===0?1:1); // légère richesse
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      const lp = ctx.createBiquadFilter();
+      lp.type='lowpass'; lp.frequency.value = mood==='cyber'?900:2200;
+      osc.connect(lp).connect(g).connect(masterGain);
+      osc.start();
+      g.gain.setTargetAtTime(0.14/freqs.length, ctx.currentTime+0.1, 2.2);
+      g.gain.setTargetAtTime(0, ctx.currentTime+6.5, 2.5);
+      osc.stop(ctx.currentTime + 9.5);
+      oscillators.push(osc);
+    });
+  }
+  playChord(chords[0]);
+  const interval = setInterval(()=>{
+    chordIndex = (chordIndex+1) % chords.length;
+    playChord(chords[chordIndex]);
+  }, 7000);
+
+  AudioSys.synthNodes = { oscillators, gain: masterGain, interval };
+}
+
+function crossfadeMusic(themeKey){
+  const theme = THEMES[themeKey];
+  const targetVol = STATE.muted ? 0 : 0.35;
+
+  // Fondu sortant de la musique actuelle
+  const oldMusic = AudioSys.currentMusic;
+  if(oldMusic){
+    const startVol = oldMusic.getVolume ? oldMusic.getVolume() : 0.35;
+    let t=0;
+    const fadeOut = setInterval(()=>{
+      t += 0.08;
+      const v = Math.max(0, startVol*(1-t));
+      try{ oldMusic.setVolume(v); }catch(e){}
+      if(t>=1){ clearInterval(fadeOut); try{ oldMusic.stop(); }catch(e){} }
+    }, 80);
+  }
+  stopSynth();
+
+  if(STATE.muted){ AudioSys.currentMusic = null; return; }
+
+  const sound = new THREE.Audio(listener);
+  const loader = new THREE.AudioLoader();
+  let resolved = false;
+  const urls = theme.musicUrls || [];
+
+  function tryLoad(index){
+    if(index >= urls.length){
+      if(!resolved){ resolved = true; startSynthAmbient(theme.synthMood, targetVol); }
+      return;
+    }
+    loader.load(urls[index],
+      (buffer)=>{
+        if(resolved) return;
+        resolved = true;
+        sound.setBuffer(buffer);
+        sound.setLoop(true);
+        sound.setVolume(0);
+        sound.play();
+        let t=0;
+        const fadeIn = setInterval(()=>{
+          t+=0.08;
+          sound.setVolume(Math.min(targetVol, targetVol*t));
+          if(t>=1) clearInterval(fadeIn);
+        }, 80);
+        AudioSys.currentMusic = sound;
+      },
+      undefined,
+      ()=>{ tryLoad(index+1); }
+    );
+  }
+  tryLoad(0);
+}
+
+function setMuted(muted){
+  STATE.muted = muted;
+  document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+  if(AudioSys.currentMusic){
+    try{ AudioSys.currentMusic.setVolume(muted?0:0.35); }catch(e){}
+  }
+  if(AudioSys.synthNodes){
+    AudioSys.synthNodes.gain.gain.setTargetAtTime(muted?0:0.35, AudioSys.ctx.currentTime, 0.4);
+  }
+  torches.forEach(t=>{ if(t.audio){ t.audio.setVolume(muted?0:0.22); } });
+}
+
+/* ---------------------------------------------------------------------------
+   7. CONTRÔLEUR JOUEUR — Desktop (PointerLock) & Mobile (Joysticks)
+--------------------------------------------------------------------------- */
+const controls = new THREE.PointerLockControls(camera, renderer.domElement);
+// NOTE: controls.getObject() renvoie la caméra elle-même (implémentation classique r128).
+// On ne l'ajoute PAS à la scène ici car elle est déjà enfant de playerRig (voir section 4).
+// PointerLockControls ne modifie que camera.quaternion (rotation) via la souris, jamais sa position,
+// donc ce découplage est sûr.
+
+const moveState = { forward:false, back:false, left:false, right:false };
+const velocity = new THREE.Vector3();
+const SPEED = 3.4;
+const SPRINT_MULT = 1.7;
+let isSprinting = false;
+
+// ---- Desktop : clavier ----
+window.addEventListener('keydown', (e)=>{
+  if(KEY_MAP.forward.includes(e.code)) moveState.forward = true;
+  if(KEY_MAP.back.includes(e.code)) moveState.back = true;
+  if(KEY_MAP.left.includes(e.code)) moveState.left = true;
+  if(KEY_MAP.right.includes(e.code)) moveState.right = true;
+  if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') isSprinting = true;
+  if(e.code === 'KeyM') toggleMute();
+});
+window.addEventListener('keyup', (e)=>{
+  if(KEY_MAP.forward.includes(e.code)) moveState.forward = false;
+  if(KEY_MAP.back.includes(e.code)) moveState.back = false;
+  if(KEY_MAP.left.includes(e.code)) moveState.left = false;
+  if(KEY_MAP.right.includes(e.code)) moveState.right = false;
+  if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') isSprinting = false;
+});
+
+const blocker = document.getElementById('blocker');
+if(!IS_TOUCH){
+  renderer.domElement.addEventListener('click', ()=>{
+    if(STATE.running && !STATE.won) controls.lock();
+  });
+  controls.addEventListener('lock', ()=>{ blocker.classList.remove('active'); });
+  controls.addEventListener('unlock', ()=>{ if(STATE.running && !STATE.won) blocker.classList.add('active'); });
+}
+
+// ---- Mobile : joysticks virtuels ----
+const joyState = {
+  left:  { active:false, id:null, cx:0, cy:0, dx:0, dy:0 },
+  right: { active:false, id:null, cx:0, cy:0, dx:0, dy:0 }
+};
+let mobileYaw = 0, mobilePitch = 0;
+
+function setupJoystick(zoneId, baseId, knobId, state){
+  const zone = document.getElementById(zoneId);
+  const base = document.getElementById(baseId);
+  const knob = document.getElementById(knobId);
+  const MAX_R = 46;
+
+  function start(touch){
+    state.active = true; state.id = touch.identifier;
+    const rect = zone.getBoundingClientRect();
+    state.cx = touch.clientX; state.cy = touch.clientY;
+    base.style.left = (touch.clientX - rect.left - 50) + 'px';
+    base.style.top  = (touch.clientY - rect.top - 50) + 'px';
+    base.style.display = 'block';
+    knob.style.transform = 'translate(-50%,-50%)';
+  }
+  function move(touch){
+    let dx = touch.clientX - state.cx;
+    let dy = touch.clientY - state.cy;
+    const dist = Math.min(MAX_R, Math.hypot(dx,dy));
+    const angle = Math.atan2(dy,dx);
+    dx = Math.cos(angle)*dist; dy = Math.sin(angle)*dist;
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    state.dx = dx / MAX_R; state.dy = dy / MAX_R;
+  }
+  function end(){
+    state.active = false; state.id = null; state.dx = 0; state.dy = 0;
+    base.style.display = 'none';
+  }
+
+  zone.addEventListener('touchstart', (e)=>{
+    e.preventDefault();
+    for(const t of e.changedTouches){
+      if(!state.active){ start(t); }
+    }
+  }, {passive:false});
+  zone.addEventListener('touchmove', (e)=>{
+    e.preventDefault();
+    for(const t of e.changedTouches){
+      if(t.identifier === state.id) move(t);
+    }
+  }, {passive:false});
+  zone.addEventListener('touchend', (e)=>{
+    for(const t of e.changedTouches){
+      if(t.identifier === state.id) end();
+    }
+  });
+  zone.addEventListener('touchcancel', end);
+}
+
+if(IS_TOUCH){
+  setupJoystick('joy-left','joy-left-base','joy-left-knob', joyState.left);
+  setupJoystick('joy-right','joy-right-base','joy-right-knob', joyState.right);
+  document.getElementById('jump-btn').addEventListener('touchstart', (e)=>{ e.preventDefault(); isSprinting = true; });
+  document.getElementById('jump-btn').addEventListener('touchend', (e)=>{ e.preventDefault(); isSprinting = false; });
+}
+
+// ---- Collisions AABB (cercle vs boîtes) ----
+function resolveCollision(x, z){
+  for(const box of wallBoxes){
+    const closestX = Math.max(box.minX, Math.min(x, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
+    const dx = x - closestX, dz = z - closestZ;
+    const distSq = dx*dx + dz*dz;
+    if(distSq < PLAYER_RADIUS*PLAYER_RADIUS){
+      const dist = Math.sqrt(distSq) || 0.0001;
+      const overlap = PLAYER_RADIUS - dist;
+      x += (dx/dist) * overlap;
+      z += (dz/dist) * overlap;
+    }
+  }
+  return {x,z};
+}
+
+function tryMove(dx, dz){
+  let x = playerRig.position.x + dx;
+  let z = playerRig.position.z + dz;
+  const resolved = resolveCollision(x, z);
+  playerRig.position.x = resolved.x;
+  playerRig.position.z = resolved.z;
+}
+
+// ---- Head bobbing (offset LOCAL de la caméra, le rig porte la vraie position) ----
+let bobTime = 0;
+let lastBobStepSign = 1;
+function updateHeadBob(dt, moving, speedFactor){
+  if(moving){
+    bobTime += dt * 9 * speedFactor;
+    const bobY = Math.sin(bobTime) * 0.055;
+    const bobX = Math.cos(bobTime*0.5) * 0.03;
+    camera.position.y += (bobY - camera.position.y) * Math.min(1, dt*14);
+    camera.position.x += (bobX - camera.position.x) * Math.min(1, dt*14);
+    const sign = Math.sign(Math.sin(bobTime));
+    if(sign !== lastBobStepSign && Date.now() - lastFootstepTime > 220){
+      playFootstep();
+      lastFootstepTime = Date.now();
+    }
+    lastBobStepSign = sign;
+  } else {
+    camera.position.y += (0 - camera.position.y) * Math.min(1, dt*8);
+    camera.position.x += (0 - camera.position.x) * Math.min(1, dt*8);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   8. MINIMAP AVEC BROUILLARD DE GUERRE
+--------------------------------------------------------------------------- */
+const minimapCanvas = document.getElementById('minimap');
+const minimapCtx = minimapCanvas.getContext('2d');
+let currentGrid = null, currentSize = MAZE_SIZE, currentExit = null;
+
+function resizeMinimap(){
+  const wrap = document.getElementById('minimap-wrap');
+  const r = wrap.getBoundingClientRect();
+  minimapCanvas.width = r.width * 2;
+  minimapCanvas.height = r.height * 2;
+}
+
+function worldToCell(x, z){
+  const cx = Math.round((x + halfExtent) / CELL_SIZE);
+  const cy = Math.round((z + halfExtent) / CELL_SIZE);
+  return {cx, cy};
+}
+
+function drawMinimap(){
+  if(!currentGrid) return;
+  const w = minimapCanvas.width, h = minimapCanvas.height;
+  minimapCtx.clearRect(0,0,w,h);
+  minimapCtx.fillStyle = 'rgba(5,5,8,0.9)';
+  minimapCtx.fillRect(0,0,w,h);
+
+  const {cx: pcx, cy: pcy} = worldToCell(playerRig.position.x, playerRig.position.z);
+  const RADIUS_VISIBLE = 3; // rayon de cellules visibles autour du joueur
+  for(let dx=-RADIUS_VISIBLE; dx<=RADIUS_VISIBLE; dx++){
+    for(let dy=-RADIUS_VISIBLE; dy<=RADIUS_VISIBLE; dy++){
+      const cx = pcx+dx, cy = pcy+dy;
+      if(cx<0||cy<0||cx>=currentSize||cy>=currentSize) continue;
+      if(Math.hypot(dx,dy) <= RADIUS_VISIBLE) STATE.visited.add(cx+'_'+cy);
+    }
+  }
+
+  const cell = Math.min(w,h) / currentSize;
+  const theme = THEMES[STATE.currentTheme];
+
+  for(let x=0;x<currentSize;x++){
+    for(let y=0;y<currentSize;y++){
+      if(!STATE.visited.has(x+'_'+y)) continue;
+      const c = currentGrid[x][y];
+      const px = x*cell, py = y*cell;
+      minimapCtx.fillStyle = 'rgba(255,255,255,0.06)';
+      minimapCtx.fillRect(px,py,cell,cell);
+      minimapCtx.strokeStyle = theme.accentColor;
+      minimapCtx.lineWidth = Math.max(1, cell*0.12);
+      minimapCtx.beginPath();
+      if(c.N){ minimapCtx.moveTo(px,py); minimapCtx.lineTo(px+cell,py); }
+      if(c.W){ minimapCtx.moveTo(px,py); minimapCtx.lineTo(px,py+cell); }
+      if(x===currentSize-1 && c.E){ minimapCtx.moveTo(px+cell,py); minimapCtx.lineTo(px+cell,py+cell); }
+      if(y===currentSize-1 && c.S){ minimapCtx.moveTo(px,py+cell); minimapCtx.lineTo(px+cell,py+cell); }
+      minimapCtx.stroke();
+    }
+  }
+
+  // Sortie (si déjà découverte)
+  if(currentExit && STATE.visited.has(currentExit.x+'_'+currentExit.y)){
+    minimapCtx.fillStyle = theme.accentColor;
+    minimapCtx.beginPath();
+    minimapCtx.arc(currentExit.x*cell+cell/2, currentExit.y*cell+cell/2, cell*0.3, 0, Math.PI*2);
+    minimapCtx.fill();
+  }
+
+  // Joueur
+  const yaw = Math.atan2(
+    (function(){ const v=new THREE.Vector3(); camera.getWorldDirection(v); return v.x; })(),
+    (function(){ const v=new THREE.Vector3(); camera.getWorldDirection(v); return v.z; })()
+  );
+  minimapCtx.save();
+  minimapCtx.translate(pcx*cell+cell/2, pcy*cell+cell/2);
+  minimapCtx.rotate(Math.PI - yaw);
+  minimapCtx.fillStyle = '#ffffff';
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0,-cell*0.55);
+  minimapCtx.lineTo(cell*0.32, cell*0.4);
+  minimapCtx.lineTo(-cell*0.32, cell*0.4);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
+/* ---------------------------------------------------------------------------
+   9. LOGIQUE DE JEU PRINCIPALE
+--------------------------------------------------------------------------- */
+const el = id => document.getElementById(id);
+const loadingScreen = el('loading-screen');
+const menuScreen = el('menu-screen');
+const hud = el('hud');
+const mobileControls = el('mobile-controls');
+const winScreen = el('win-screen');
+const themeSwitchPanel = el('theme-switch-panel');
+
+// Bug critique corrigé : l'écran de chargement est visible par défaut dans le HTML
+// (il ne doit apparaître que PENDANT la génération, pas avant). On le masque donc
+// dès l'initialisation pour révéler le menu.
+loadingScreen.classList.add('hidden');
+
+if(IS_TOUCH){
+  el('instr-desktop').style.display = 'none';
+  el('instr-mobile').style.display = 'inline';
+  el('blocker').style.display = 'none';
+} else {
+  el('fullscreen-btn').classList.remove('hidden');
+}
+
+function selectThemeCard(themeKey){
+  document.querySelectorAll('.theme-card').forEach(c=>{
+    c.classList.toggle('selected', c.dataset.theme === themeKey);
+  });
+  STATE.currentTheme = themeKey;
+}
+document.querySelectorAll('.theme-card').forEach(card=>{
+  card.addEventListener('click', ()=> selectThemeCard(card.dataset.theme));
+});
+document.querySelectorAll('.theme-switch-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    switchTheme(item.dataset.theme);
+    themeSwitchPanel.classList.remove('active');
+  });
+});
+
+function toggleMute(){
+  setMuted(!STATE.muted);
+}
+el('mute-btn').addEventListener('click', toggleMute);
+
+el('theme-toggle-btn').addEventListener('click', ()=>{
+  themeSwitchPanel.classList.toggle('active');
+  document.querySelectorAll('.theme-switch-item').forEach(item=>{
+    item.classList.toggle('active', item.dataset.theme === STATE.currentTheme);
+  });
+});
+
+el('fullscreen-btn').addEventListener('click', ()=>{
+  const d = document.documentElement;
+  if(!document.fullscreenElement){
+    (d.requestFullscreen || d.webkitRequestFullscreen || function(){}).call(d);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+  }
+});
+
+function newMaze(){
+  currentGrid = generateMaze(MAZE_SIZE);
+  currentSize = MAZE_SIZE;
+  currentExit = findExit(currentGrid, MAZE_SIZE);
+  STATE.visited = new Set();
+}
+
+function loadThemeIntoWorld(themeKey){
+  const { startPos } = buildMazeWorld(themeKey, currentGrid, currentSize, currentExit);
+  el('theme-value').textContent = THEMES[themeKey].label;
+  document.documentElement.style.setProperty('--accent', THEMES[themeKey].accentColor);
+  return startPos;
+}
+
+function switchTheme(themeKey){
+  if(themeKey === STATE.currentTheme) return;
+  STATE.currentTheme = themeKey;
+  loadThemeIntoWorld(themeKey);
+  crossfadeMusic(themeKey);
+}
+
+function startGame(){
+  loadingScreen.classList.remove('hidden');
+  el('loading-text').textContent = 'Génération du labyrinthe…';
+  let progress = 0;
+  const bar = el('loading-bar');
+  const progressTimer = setInterval(()=>{
+    progress = Math.min(95, progress + rand(6,16));
+    bar.style.width = progress + '%';
+  }, 90);
+
+  setTimeout(()=>{
+    newMaze();
+    const startPos = loadThemeIntoWorld(STATE.currentTheme);
+    playerRig.position.copy(startPos);
+    camera.rotation.set(0,0,0);
+    camera.position.set(0,0,0);
+
+    clearInterval(progressTimer);
+    bar.style.width = '100%';
+
+    setTimeout(()=>{
+      loadingScreen.classList.add('hidden');
+      menuScreen.classList.add('hidden');
+      hud.classList.add('active');
+      if(IS_TOUCH) mobileControls.classList.add('active');
+      resizeMinimap();
+
+      STATE.running = true;
+      STATE.won = false;
+      STATE.startTime = performance.now();
+
+      crossfadeMusic(STATE.currentTheme);
+
+      if(!IS_TOUCH){
+        blocker.classList.add('active');
+      }
+    }, 400);
+  }, 550);
+}
+
+el('play-btn').addEventListener('click', ()=>{
+  // Les navigateurs exigent une reprise de l'AudioContext dans le même geste utilisateur.
+  if(AudioSys.ctx.state === 'suspended'){ AudioSys.ctx.resume(); }
+  startGame();
+});
+
+function formatTime(ms){
+  const s = Math.floor(ms/1000);
+  const mm = String(Math.floor(s/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  return `${mm}:${ss}`;
+}
+
+function checkWin(){
+  const dist = Math.hypot(playerRig.position.x - exitWorldPos.x, playerRig.position.z - exitWorldPos.z);
+  if(dist < 1.1 && !STATE.won){
+    STATE.won = true;
+    STATE.running = false;
+    if(!IS_TOUCH) controls.unlock();
+    blocker.classList.remove('active');
+    el('win-time').textContent = 'Temps : ' + formatTime(STATE.elapsed);
+    winScreen.classList.add('active');
+    hud.classList.remove('active');
+    if(IS_TOUCH) mobileControls.classList.remove('active');
+  }
+}
+
+el('replay-btn').addEventListener('click', ()=>{
+  winScreen.classList.remove('active');
+  startGame();
+});
+el('menu-btn').addEventListener('click', ()=>{
+  winScreen.classList.remove('active');
+  hud.classList.remove('active');
+  mobileControls.classList.remove('active');
+  menuScreen.classList.remove('hidden');
+  STATE.running = false;
+});
+
+// ---- Boucle d'animation ----
+const clock = new THREE.Clock();
+const mobileEuler = new THREE.Euler(0,0,0,'YXZ');
+
+function updateMovement(dt){
+  const speed = SPEED * (isSprinting ? SPRINT_MULT : 1);
+  let forwardInput = 0, strafeInput = 0;
+
+  if(IS_TOUCH){
+    if(joyState.left.active){
+      forwardInput = -joyState.left.dy;
+      strafeInput = joyState.left.dx;
+    }
+    if(joyState.right.active){
+      mobileEuler.setFromQuaternion(camera.quaternion);
+      mobileEuler.y -= joyState.right.dx * dt * 2.6;
+      mobileEuler.x -= joyState.right.dy * dt * 2.0;
+      mobileEuler.x = Math.max(-Math.PI/2+0.05, Math.min(Math.PI/2-0.05, mobileEuler.x));
+      camera.quaternion.setFromEuler(mobileEuler);
+    }
+  } else {
+    if(moveState.forward) forwardInput += 1;
+    if(moveState.back) forwardInput -= 1;
+    if(moveState.right) strafeInput += 1;
+    if(moveState.left) strafeInput -= 1;
+  }
+
+  const moving = Math.abs(forwardInput) > 0.05 || Math.abs(strafeInput) > 0.05;
+
+  if(moving && (STATE.running && !STATE.won) && (IS_TOUCH || controls.isLocked)){
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0; dir.normalize();
+    const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+
+    const len = Math.min(1, Math.hypot(forwardInput, strafeInput));
+    const moveVec = new THREE.Vector3();
+    moveVec.addScaledVector(dir, forwardInput);
+    moveVec.addScaledVector(right, strafeInput);
+    if(moveVec.lengthSq() > 0){
+      moveVec.normalize().multiplyScalar(speed * dt * len);
+      tryMove(moveVec.x, moveVec.z);
+    }
+  }
+
+  updateHeadBob(dt, moving && (STATE.running && !STATE.won) && (IS_TOUCH || controls.isLocked), isSprinting?1.35:1);
+}
+
+function updateTorches(t){
+  torches.forEach(tr=>{
+    const flicker = 0.75 + Math.sin(t*10 + tr.phase)*0.15 + Math.sin(t*23+tr.phase)*0.08 + (Math.random()-0.5)*0.06;
+    tr.light.intensity = tr.baseIntensity * Math.max(0.4, flicker);
+    tr.sprite.scale.setScalar(0.42 + Math.sin(t*12+tr.phase)*0.03 + Math.random()*0.02);
+  });
+  if(mazeGroup.userData.portal){
+    mazeGroup.userData.portal.rotation.y = t * 0.6;
+    mazeGroup.userData.portal.material.opacity = 0.28 + Math.sin(t*2)*0.08;
+  }
+  junctionTiles.forEach((r,i)=>{
+    r.material.opacity = 0.25 + Math.sin(t*1.5 + i)*0.12;
+  });
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+
+  if(STATE.running && !STATE.won){
+    updateMovement(dt);
+    STATE.elapsed = performance.now() - STATE.startTime;
+    el('timer-value').textContent = formatTime(STATE.elapsed);
+    checkWin();
+  }
+
+  updateTorches(t);
+  drawMinimap();
+
+  renderer.render(scene, camera);
+}
+
+/* Lien caméra->rig déjà géré : playerRig porte position, camera ne fait qu'osciller localement */
+window.addEventListener('resize', resizeMinimap);
+
+// Lancement
+resizeMinimap();
+animate();
+
+</script>
+</body>
+</html>
