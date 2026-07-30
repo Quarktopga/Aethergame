@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>LES COULOIRS - Jeu d'horreur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sang: #7a0d0d;
+    --sang-vif: #b3121a;
+    --fond: #05050600;
+    --texte: #cfc8c0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent; user-select:none; -webkit-user-select:none;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:#000; color:var(--texte); font-family:'Courier Prime', monospace;
+    touch-action:none;
+  }
+  #game{position:fixed; top:0; left:0; width:100%; height:100%; display:block; outline:none;}
+
+  /* ---------- ECRAN DE DEMARRAGE ---------- */
+  #start-screen{
+    position:fixed; inset:0; z-index:50;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:
+      radial-gradient(ellipse at center, rgba(40,10,10,0.35) 0%, rgba(0,0,0,0.97) 70%),
+      #020202;
+    text-align:center; padding:20px;
+  }
+  #start-screen h1{
+    font-family:'Creepster', cursive; font-size:min(14vw,64px); color:var(--sang-vif);
+    letter-spacing:4px; margin:0 0 6px 0;
+    text-shadow: 0 0 18px rgba(179,18,26,0.65), 0 0 40px rgba(179,18,26,0.35);
+    animation: vacille 4.5s infinite;
+  }
+  @keyframes vacille{
+    0%,97%,100%{opacity:1;}
+    98%{opacity:0.55;}
+    99%{opacity:0.9;}
+  }
+  #start-screen p{max-width:520px; line-height:1.55; font-size:14px; color:#a9a29b; margin:6px 0;}
+  #start-screen .regles{
+    border:1px solid #3a1010; background:rgba(20,5,5,0.35); padding:14px 18px; margin:18px 0;
+    text-align:left; font-size:13px; max-width:520px;
+  }
+  #start-screen .regles div{margin:4px 0;}
+  #start-screen .regles b{color:var(--sang-vif);}
+  #btn-jouer{
+    margin-top:10px; padding:14px 46px; font-family:'Creepster', cursive; font-size:26px;
+    letter-spacing:2px; background:linear-gradient(180deg,#4d0808,#1a0303); color:#e7d9d3;
+    border:1px solid var(--sang-vif); border-radius:4px; cursor:pointer;
+    box-shadow:0 0 22px rgba(179,18,26,0.45); -webkit-appearance:none;
+  }
+  #btn-jouer:active{transform:scale(0.97);}
+  #note-controles{font-size:11px; color:#6d6560; margin-top:14px;}
+
+  /* ---------- HUD ---------- */
+  /* z-index superieur a #controles-mobiles : sans cela, la zone tactile invisible de
+     regard (#zone-regard, qui couvre toute la moitie droite de l'ecran) intercepte les
+     appuis destines aux boutons Lampe/Son places dans ce coin. */
+  #hud{position:fixed; inset:0; z-index:26; pointer-events:none; display:none;}
+  #vignette{
+    position:absolute; inset:0;
+    box-shadow: inset 0 0 160px 60px rgba(0,0,0,0.85);
+    pointer-events:none;
+  }
+  #tension-overlay{
+    position:absolute; inset:0; background:radial-gradient(ellipse at center, rgba(120,0,0,0) 40%, rgba(120,0,0,0.55) 100%);
+    opacity:0; transition:opacity 0.4s ease; mix-blend-mode:multiply;
+  }
+  #flash-blanc{position:absolute; inset:0; background:#fff; opacity:0; transition:opacity 60ms linear;}
+  #croix{
+    position:absolute; top:50%; left:50%; width:5px; height:5px; margin:-2.5px 0 0 -2.5px;
+    border-radius:50%; background:rgba(200,190,180,0.35);
+  }
+  .barre-conteneur{
+    position:absolute; left:16px; width:150px; height:11px; border:1px solid #4a423c;
+    background:rgba(0,0,0,0.55);
+  }
+  #barre-batterie-cont{bottom:52px;}
+  #barre-vie-cont{bottom:32px;}
+  .barre-fond{height:100%; width:100%; transition:width 0.15s linear;}
+  #barre-batterie{background:linear-gradient(90deg,#5b4a12,#c9a227);}
+  #barre-vie{background:linear-gradient(90deg,#5b1212,#c92727);}
+  .barre-label{position:absolute; left:16px; font-size:9px; letter-spacing:1px; color:#8a827b;}
+  #label-batterie{bottom:64px;}
+  #label-vie{bottom:44px;}
+  #objectif{
+    position:absolute; top:18px; left:50%; transform:translateX(-50%);
+    font-size:12px; letter-spacing:1.5px; color:#b0a89f; opacity:0.85;
+    text-shadow:0 0 6px #000;
+  }
+  #alerte-dos{
+    position:absolute; top:38%; left:50%; transform:translate(-50%,-50%);
+    font-family:'Creepster', cursive; font-size:min(9vw,34px); letter-spacing:2px;
+    color:var(--sang-vif); text-shadow:0 0 20px rgba(179,18,26,0.9); opacity:0;
+    pointer-events:none; white-space:nowrap;
+  }
+  #alerte-dos.visible{animation: alarme-dos 0.9s ease-out;}
+  @keyframes alarme-dos{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(0.85);}
+    15%{opacity:1; transform:translate(-50%,-50%) scale(1.05);}
+    75%{opacity:1; transform:translate(-50%,-50%) scale(1);}
+    100%{opacity:0; transform:translate(-50%,-50%) scale(1);}
+  }
+  #alerte-approche{
+    position:absolute; top:64%; left:50%; transform:translate(-50%,-50%);
+    font-family:'Creepster', cursive; font-size:min(7.5vw,27px); letter-spacing:1.5px;
+    color:#cfc0b0; text-shadow:0 0 14px rgba(0,0,0,0.95); opacity:0; pointer-events:none;
+    white-space:nowrap;
+  }
+  #alerte-approche.stade3{ color:var(--sang-vif); text-shadow:0 0 24px rgba(179,18,26,0.9); }
+  #alerte-approche.visible{ animation: alarme-approche 1.5s ease-out; }
+  @keyframes alarme-approche{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(0.9);}
+    12%{opacity:1; transform:translate(-50%,-50%) scale(1.04);}
+    78%{opacity:1; transform:translate(-50%,-50%) scale(1);}
+    100%{opacity:0; transform:translate(-50%,-50%) scale(1);}
+  }
+  #indice-position{
+    position:absolute; top:50%; width:170px; height:170px; margin:-85px 0 0 -85px;
+    background:radial-gradient(circle, rgba(140,10,10,0.9) 0%, rgba(140,10,10,0) 68%);
+    opacity:0; pointer-events:none; transition:opacity 0.6s ease;
+  }
+  #viseur{
+    position:absolute; top:50%; left:50%; width:26px; height:26px; margin:-13px 0 0 -13px;
+    opacity:0; transition:opacity 0.15s ease; pointer-events:none;
+  }
+  #viseur::before, #viseur::after{
+    content:''; position:absolute; background:rgba(220,60,50,0.85);
+  }
+  #viseur::before{left:50%; top:0; width:2px; height:100%; margin-left:-1px;}
+  #viseur::after{top:50%; left:0; height:2px; width:100%; margin-top:-1px;}
+  #viseur.actif{opacity:0.85;}
+  #btn-lampe{
+    position:absolute; top:16px; right:16px; width:58px; height:58px; border-radius:50%;
+    background:rgba(20,15,12,0.55); border:1px solid #5a4c3c; color:#cfc0a8; font-size:9px;
+    letter-spacing:1px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; pointer-events:auto; touch-action:manipulation; line-height:1.3;
+  }
+  #btn-lampe span{font-size:7px; color:#8a827b; margin-top:1px;}
+  #btn-lampe.active{background:rgba(120,95,20,0.55); border-color:#c9a227; color:#fff;}
+  #btn-lampe.active span{color:#e9d9a8;}
+  /* sur ordinateur, la lampe se bascule au clavier (F) : le bouton devient un simple indicateur
+     car le curseur reste fige pendant le verrouillage du pointeur et ne peut plus cliquer dessus */
+  #btn-lampe.indicateur{pointer-events:none; cursor:default;}
+  #btn-son{
+    position:absolute; top:82px; right:16px; width:58px; height:30px; border-radius:4px;
+    background:rgba(20,15,12,0.55); border:1px solid #5a4c3c; color:#cfc0a8; font-size:9px;
+    display:flex; align-items:center; justify-content:center; pointer-events:auto; touch-action:manipulation;
+  }
+
+  /* ---------- CONTROLES MOBILES ---------- */
+  #controles-mobiles{position:fixed; inset:0; z-index:25; display:none; pointer-events:none;}
+  #zone-deplacement, #zone-regard{position:absolute; top:0; height:100%; pointer-events:auto;}
+  #zone-deplacement{left:0; width:48%;}
+  #zone-regard{right:0; width:52%;}
+  #joystick-base{
+    position:absolute; width:110px; height:110px; border-radius:50%;
+    border:2px solid rgba(200,190,180,0.3); background:rgba(255,255,255,0.03);
+    display:none;
+  }
+  #joystick-knob{
+    position:absolute; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius:50%;
+    background:rgba(200,190,180,0.28); border:1px solid rgba(220,210,200,0.4);
+  }
+  #btn-tirer-mobile{
+    position:absolute; bottom:130px; right:24px; width:76px; height:76px; border-radius:50%;
+    background:rgba(90,60,10,0.4); border:1px solid #c9a227; color:#e8dcc0; font-size:10px;
+    letter-spacing:1px; display:flex; align-items:center; justify-content:center; text-align:center;
+    pointer-events:auto; touch-action:manipulation;
+  }
+  #btn-tirer-mobile:active, #btn-tirer-mobile.actif{background:rgba(180,120,20,0.65); transform:scale(0.94);}
+
+  /* ---------- ECRANS DE FIN ---------- */
+  .ecran-fin{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    flex-direction:column; text-align:center; background:rgba(0,0,0,0.92); padding:20px;
+  }
+  .ecran-fin h2{font-family:'Creepster', cursive; font-size:min(13vw,52px); letter-spacing:3px; margin:0 0 12px 0;}
+  #ecran-mort h2{color:var(--sang-vif); text-shadow:0 0 30px rgba(179,18,26,0.8);}
+  #ecran-victoire h2{color:#cfead0; text-shadow:0 0 24px rgba(120,200,140,0.6);}
+  .ecran-fin p{max-width:480px; font-size:13px; color:#a9a29b; line-height:1.5;}
+  .ecran-fin button{
+    margin-top:22px; padding:12px 36px; font-family:'Creepster', cursive; font-size:20px;
+    background:linear-gradient(180deg,#3a3a3a,#141414); color:#e7e0d8; border:1px solid #6a6258;
+    border-radius:4px; cursor:pointer;
+  }
+
+  #ecran-chargement{
+    position:fixed; inset:0; z-index:70; background:#000; color:#5a524a; display:flex;
+    align-items:center; justify-content:center; font-size:13px; letter-spacing:2px;
+  }
+</style>
+</head>
+<body>
+
+<div id="ecran-chargement">CHARGEMENT DES TENEBRES...</div>
+
+<canvas id="game"></canvas>
+
+<div id="start-screen">
+  <h1>LES COULOIRS</h1>
+  <p>Vous vous réveillez dans un dédale de pierre sans mémoire de la façon dont vous y êtes arrivé.
+  Quelque chose d'autre habite ces murs. Trouvez la sortie avant qu'elle ne vous trouve.</p>
+  <div class="regles">
+    <div><b>Ordinateur :</b> ZQSD / flèches pour se déplacer, souris pour regarder, F pour la lampe, M pour le son.</div>
+    <div><b>Combat :</b> clic gauche ou Espace pour tirer sur la créature quand elle vous fait face.</div>
+    <div><b>Mobile :</b> joystick à gauche pour se déplacer, glissez à droite pour regarder, boutons pour la lampe et pour tirer.</div>
+    <div><b>Objectif :</b> récupérez des piles pour votre lampe et atteignez la lumière au fond du labyrinthe.</div>
+    <div><b>Attention :</b> vaincre la créature recharge votre batterie. Elle ne revient jamais tout de suite... mais elle revient.</div>
+  </div>
+  <button id="btn-jouer">ENTRER</button>
+  <div id="note-controles">Le son est essentiel à l'expérience. Utilisez un casque si possible.</div>
+</div>
+
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="tension-overlay"></div>
+  <div id="indice-position"></div>
+  <div id="flash-blanc"></div>
+  <div id="croix"></div>
+  <div id="viseur"></div>
+  <div id="alerte-dos">CRÉATURE DERRIÈRE</div>
+  <div id="alerte-approche"></div>
+  <div id="objectif">TROUVEZ LA SORTIE</div>
+  <div class="barre-label" id="label-batterie">BATTERIE</div>
+  <div class="barre-conteneur" id="barre-batterie-cont"><div class="barre-fond" id="barre-batterie"></div></div>
+  <div class="barre-label" id="label-vie">VIE</div>
+  <div class="barre-conteneur" id="barre-vie-cont"><div class="barre-fond" id="barre-vie"></div></div>
+  <div id="btn-lampe">LAMPE<span id="hint-lampe"></span></div>
+  <div id="btn-son">SON: ON</div>
+</div>
+
+<div id="controles-mobiles">
+  <div id="zone-deplacement">
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+  </div>
+  <div id="zone-regard"></div>
+  <div id="btn-tirer-mobile">TIRER</div>
+</div>
+
+<div class="ecran-fin" id="ecran-mort">
+  <h2>ELLE VOUS A TROUVE</h2>
+  <p>Le souffle froid sur votre nuque est la dernière chose que vous sentez avant le noir complet.</p>
+  <button onclick="location.reload()">RECOMMENCER</button>
+</div>
+
+<div class="ecran-fin" id="ecran-victoire">
+  <h2>VOUS ETES LIBRE</h2>
+  <p>La lumière au bout du couloir n'était pas un piège. Vous sortez des Couloirs, mais quelque chose vous observe encore, quelque part, dans le noir.</p>
+  <button onclick="location.reload()">REJOUER</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* =========================================================================
+   CONFIGURATION GENERALE
+   ========================================================================= */
+var MAZE_W = 10, MAZE_H = 10;
+var CELL = 6;
+var WALL_H = 4.2;
+var WALL_T = 0.28;
+var PLAYER_RADIUS = 0.38;
+var EYE_HEIGHT = 1.65;
+var VITESSE_MARCHE = 3.6;
+var DETECTION_RADIUS = 13;
+var HUNT_PERSISTENCE = 7;
+var CONTACT_DISTANCE = 1.05;
+var RAYON_PROXIMITE = 21;
+
+var VIE_MAX_JOUEUR = 100;
+var DEGATS_FACE = 24;
+var DEGATS_DOS = 11;
+var COOLDOWN_ATTAQUE_CREATURE = 1.3;
+var DUREE_INVULNERABILITE = 0.5;
+
+var PV_CREATURE_MAX = 3;
+var COOLDOWN_TIR = 0.5;
+var PORTEE_TIR = 6.5;
+var ANGLE_TIR_COS = 0.86;
+/* la creature revient beaucoup plus vite qu'auparavant : rencontres nettement plus
+   frequentes tout au long de la partie */
+var DELAI_REAPPARITION_MIN = 9;
+var DELAI_REAPPARITION_MAX = 17;
+
+var isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+/* Sur ordinateur, une fois le pointeur verrouille (regard a la souris), le curseur reel
+   reste fige et ne peut plus cliquer sur un bouton a l'ecran : la lampe se pilote donc au
+   clavier (F) et le bouton devient un simple indicateur d'etat sur cette plateforme. */
+if(!isTouchDevice){
+  document.getElementById('btn-lampe').classList.add('indicateur');
+  document.getElementById('hint-lampe').textContent = '(touche F)';
+}
+
+/* =========================================================================
+   ETAT DU JEU
+   ========================================================================= */
+var etat = 'menu'; /* menu, jouer, mort, victoire */
+var sonActif = true;
+
+var scene, camera, renderer, clock, raycaster;
+var wallBoxes = [];
+var wallMeshesFlat = [];
+var cells = [];
+
+var joueur = {
+  pos: new THREE.Vector3(CELL*0.5, EYE_HEIGHT, CELL*0.5),
+  yaw: Math.PI * 0.25,
+  pitch: 0,
+  velocite: new THREE.Vector3(),
+  vie: VIE_MAX_JOUEUR,
+  invulnerableJusqua: 0,
+  dernierTirTemps: -99,
+  bobPhase: 0,
+  dernierPasDistance: 0
+};
+
+var lampe = {
+  active: false,
+  batterie: 100
+};
+
+var monstre = {
+  mesh: null,
+  cell: {x:0,y:0},
+  pos: new THREE.Vector3(),
+  chemin: [],
+  cheminIndex: 0,
+  etatIA: 'errance',
+  minuteurRecalcul: 0,
+  minuteurTraque: 0,
+  vitesse: 2.05,
+  actif: true,
+  pv: PV_CREATURE_MAX,
+  minuteurAttaque: 0,
+  stadeAlerte: 0,
+  dernierePresenceProche: false,
+  mourant: false,
+  mortTemps: 0
+};
+
+var tension = 0;
+var objetsPiles = [];
+var caseSortie = {x: MAZE_W-1, y: MAZE_H-1};
+
+/* Entrees clavier / tactile */
+var touches = {};
+var joystickVecteur = {x:0, y:0};
+var joystickActifId = null;
+var regardTactileId = null;
+var derniereTouchRegard = {x:0, y:0};
+
+/* =========================================================================
+   GENERATION DU LABYRINTHE (algorithme de retour arriere recursif)
+   ========================================================================= */
+function genererLabyrinthe(w, h){
+  var grille = [];
+  var x, y;
+  for(x=0; x<w; x++){
+    grille[x] = [];
+    for(y=0; y<h; y++){
+      grille[x][y] = {N:true, S:true, E:true, W:true, visite:false};
+    }
+  }
+  var dirs = [
+    {nom:'N', dx:0, dy:1, oppose:'S'},
+    {nom:'S', dx:0, dy:-1, oppose:'N'},
+    {nom:'E', dx:1, dy:0, oppose:'W'},
+    {nom:'W', dx:-1, dy:0, oppose:'E'}
+  ];
+  var pile = [];
+  var courant = {x:0, y:0};
+  grille[0][0].visite = true;
+  var total = w*h, visites = 1;
+
+  while(visites < total){
+    var voisins = [];
+    for(var i=0; i<dirs.length; i++){
+      var d = dirs[i];
+      var nx = courant.x + d.dx, ny = courant.y + d.dy;
+      if(nx>=0 && nx<w && ny>=0 && ny<h && !grille[nx][ny].visite){
+        voisins.push({cellule:{x:nx,y:ny}, dir:d});
+      }
+    }
+    if(voisins.length > 0){
+      var choix = voisins[Math.floor(Math.random()*voisins.length)];
+      grille[courant.x][courant.y][choix.dir.nom] = false;
+      grille[choix.cellule.x][choix.cellule.y][choix.dir.oppose] = false;
+      grille[choix.cellule.x][choix.cellule.y].visite = true;
+      visites++;
+      pile.push(courant);
+      courant = choix.cellule;
+    } else if(pile.length > 0){
+      courant = pile.pop();
+    } else {
+      break;
+    }
+  }
+  return grille;
+}
+
+function voisinsAccessibles(c){
+  var r = [];
+  if(!cells[c.x][c.y].N && c.y+1 < MAZE_H) r.push({x:c.x, y:c.y+1});
+  if(!cells[c.x][c.y].S && c.y-1 >= 0) r.push({x:c.x, y:c.y-1});
+  if(!cells[c.x][c.y].E && c.x+1 < MAZE_W) r.push({x:c.x+1, y:c.y});
+  if(!cells[c.x][c.y].W && c.x-1 >= 0) r.push({x:c.x-1, y:c.y});
+  return r;
+}
+
+function bfsChemin(depart, arrivee){
+  var cle = function(c){ return c.x + ',' + c.y; };
+  var visite = {};
+  visite[cle(depart)] = true;
+  var precedent = {};
+  var file = [depart];
+  var trouve = false;
+  while(file.length){
+    var cur = file.shift();
+    if(cur.x === arrivee.x && cur.y === arrivee.y){ trouve = true; break; }
+    var voisins = voisinsAccessibles(cur);
+    for(var i=0; i<voisins.length; i++){
+      var n = voisins[i], k = cle(n);
+      if(!visite[k]){
+        visite[k] = true;
+        precedent[k] = cur;
+        file.push(n);
+      }
+    }
+  }
+  var ka = cle(arrivee);
+  if(!visite[ka]) return [];
+  var chemin = [arrivee];
+  var ck = ka;
+  while(ck !== cle(depart)){
+    var p = precedent[ck];
+    if(!p) break;
+    chemin.push(p);
+    ck = cle(p);
+  }
+  chemin.reverse();
+  return chemin;
+}
+
+/* =========================================================================
+   CONSTRUCTION DE LA SCENE 3D
+   ========================================================================= */
+function centreMonde(c){
+  return new THREE.Vector3(c.x*CELL + CELL/2, 0, c.y*CELL + CELL/2);
+}
+
+/* ---------- Textures procedurales (canvas 2D), aucune image externe ---------- */
+function creerTextureSurface(couleurBase, intensiteBruit, nbFissures, teinteFissure, nbTaches, coulures){
+  var taille = 256;
+  var cnv = document.createElement('canvas'); cnv.width = taille; cnv.height = taille;
+  var ctx = cnv.getContext('2d');
+  ctx.fillStyle = couleurBase; ctx.fillRect(0, 0, taille, taille);
+
+  var img = ctx.getImageData(0, 0, taille, taille);
+  var d = img.data;
+  for(var i=0; i<d.length; i+=4){
+    var bruit = (Math.random()-0.5) * intensiteBruit;
+    d[i]   = Math.max(0, Math.min(255, d[i]   + bruit));
+    d[i+1] = Math.max(0, Math.min(255, d[i+1] + bruit));
+    d[i+2] = Math.max(0, Math.min(255, d[i+2] + bruit));
+  }
+  ctx.putImageData(img, 0, 0);
+
+  /* grandes taches d'humidite et de salissure : rompent la propretie artificielle */
+  nbTaches = nbTaches || 0;
+  for(var s2=0; s2<nbTaches; s2++){
+    var tx = Math.random()*taille, ty = Math.random()*taille;
+    var rayon = 16 + Math.random()*50;
+    var grad = ctx.createRadialGradient(tx, ty, 0, tx, ty, rayon);
+    var sombre = Math.random() > 0.5;
+    grad.addColorStop(0, sombre ? 'rgba(0,0,0,0.34)' : 'rgba(85,66,38,0.24)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(tx, ty, rayon, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  /* coulures verticales d'humidite ou de crasse, typiques d'un lieu laisse a l'abandon */
+  if(coulures){
+    var nbCoulures = 6 + Math.floor(Math.random()*7);
+    for(var c=0; c<nbCoulures; c++){
+      var cx = Math.random()*taille;
+      var longueur = taille*(0.3 + Math.random()*0.65);
+      var cy0 = Math.random()*taille*0.4;
+      var grad2 = ctx.createLinearGradient(cx, cy0, cx, cy0+longueur);
+      grad2.addColorStop(0, 'rgba(8,8,6,0.3)');
+      grad2.addColorStop(1, 'rgba(8,8,6,0)');
+      ctx.strokeStyle = grad2;
+      ctx.lineWidth = 1.4 + Math.random()*3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy0);
+      ctx.lineTo(cx + (Math.random()-0.5)*12, cy0+longueur);
+      ctx.stroke();
+    }
+  }
+
+  ctx.globalAlpha = 0.26;
+  for(var f=0; f<nbFissures; f++){
+    ctx.strokeStyle = teinteFissure;
+    ctx.lineWidth = 0.6 + Math.random()*1.7;
+    ctx.beginPath();
+    var sx = Math.random()*taille, sy = Math.random()*taille;
+    ctx.moveTo(sx, sy);
+    var segments = 3 + Math.floor(Math.random()*4);
+    for(var s=0; s<segments; s++){
+      sx += (Math.random()-0.5)*50;
+      sy += (Math.random()-0.5)*50;
+      ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  var tex = new THREE.CanvasTexture(cnv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function creerTextureRugosite(){
+  var taille = 128;
+  var cnv = document.createElement('canvas'); cnv.width = taille; cnv.height = taille;
+  var ctx = cnv.getContext('2d');
+  ctx.fillStyle = '#7d7d7d'; ctx.fillRect(0, 0, taille, taille);
+  var img = ctx.getImageData(0, 0, taille, taille);
+  var d = img.data;
+  for(var i=0; i<d.length; i+=4){
+    var v = 125 + (Math.random()-0.5)*110;
+    v = Math.max(0, Math.min(255, v));
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  var tex = new THREE.CanvasTexture(cnv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function construireMaillage(){
+  var texRugosite = creerTextureRugosite();
+
+  var texMurBase = creerTextureSurface('#1c1712', 24, 30, '#000000', 5, true);
+  var texMurNS = texMurBase.clone(); texMurNS.needsUpdate = true; texMurNS.repeat.set(CELL/2.2, WALL_H/2.6);
+  var texMurEW = texMurBase.clone(); texMurEW.needsUpdate = true; texMurEW.repeat.set(CELL/2.2, WALL_H/2.6);
+  var texRugMurNS = texRugosite.clone(); texRugMurNS.needsUpdate = true; texRugMurNS.repeat.set(CELL/1.4, WALL_H/1.6);
+  var texRugMurEW = texRugosite.clone(); texRugMurEW.needsUpdate = true; texRugMurEW.repeat.set(CELL/1.4, WALL_H/1.6);
+
+  var texSol = creerTextureSurface('#0d0a07', 18, 40, '#000000', 9, false);
+  texSol.repeat.set(MAZE_W*1.4, MAZE_H*1.4);
+  var texRugSol = texRugosite.clone(); texRugSol.needsUpdate = true; texRugSol.repeat.set(MAZE_W*1.8, MAZE_H*1.8);
+
+  var texPlafond = creerTextureSurface('#070604', 14, 16, '#000000', 4, false);
+  texPlafond.repeat.set(MAZE_W, MAZE_H);
+
+  var matMurNS = new THREE.MeshStandardMaterial({map:texMurNS, roughnessMap:texRugMurNS, color:0x9a9186, roughness:1.0, metalness:0.02});
+  var matMurEW = new THREE.MeshStandardMaterial({map:texMurEW, roughnessMap:texRugMurEW, color:0x9a9186, roughness:1.0, metalness:0.02});
+  var matSol = new THREE.MeshStandardMaterial({map:texSol, roughnessMap:texRugSol, color:0x8f887e, roughness:1.0});
+  var matPlafond = new THREE.MeshStandardMaterial({map:texPlafond, color:0x83796d, roughness:1.0});
+
+  var geoNS = new THREE.BoxGeometry(CELL+WALL_T, WALL_H, WALL_T);
+  var geoEW = new THREE.BoxGeometry(WALL_T, WALL_H, CELL+WALL_T);
+
+  var groupe = new THREE.Group();
+
+  for(var x=0; x<MAZE_W; x++){
+    for(var y=0; y<MAZE_H; y++){
+      var cx = x*CELL + CELL/2, cz = y*CELL + CELL/2;
+      var c = cells[x][y];
+
+      if(c.N){
+        var m1 = new THREE.Mesh(geoNS, matMurNS);
+        m1.position.set(cx, WALL_H/2, (y+1)*CELL);
+        m1.castShadow = true; m1.receiveShadow = true;
+        groupe.add(m1); m1.updateMatrixWorld(true);
+        wallBoxes.push(new THREE.Box3().setFromObject(m1));
+        wallMeshesFlat.push(m1);
+      }
+      if(c.E){
+        var m2 = new THREE.Mesh(geoEW, matMurEW);
+        m2.position.set((x+1)*CELL, WALL_H/2, cz);
+        m2.castShadow = true; m2.receiveShadow = true;
+        groupe.add(m2); m2.updateMatrixWorld(true);
+        wallBoxes.push(new THREE.Box3().setFromObject(m2));
+        wallMeshesFlat.push(m2);
+      }
+      if(x===0 && c.W){
+        var m3 = new THREE.Mesh(geoEW, matMurEW);
+        m3.position.set(0, WALL_H/2, cz);
+        m3.castShadow = true; m3.receiveShadow = true;
+        groupe.add(m3); m3.updateMatrixWorld(true);
+        wallBoxes.push(new THREE.Box3().setFromObject(m3));
+        wallMeshesFlat.push(m3);
+      }
+      if(y===0 && c.S){
+        var m4 = new THREE.Mesh(geoNS, matMurNS);
+        m4.position.set(cx, WALL_H/2, 0);
+        m4.castShadow = true; m4.receiveShadow = true;
+        groupe.add(m4); m4.updateMatrixWorld(true);
+        wallBoxes.push(new THREE.Box3().setFromObject(m4));
+        wallMeshesFlat.push(m4);
+      }
+    }
+  }
+  scene.add(groupe);
+
+  var sol = new THREE.Mesh(new THREE.PlaneGeometry(MAZE_W*CELL, MAZE_H*CELL), matSol);
+  sol.rotation.x = -Math.PI/2;
+  sol.position.set(MAZE_W*CELL/2, 0, MAZE_H*CELL/2);
+  sol.receiveShadow = true;
+  scene.add(sol);
+
+  var plafond = new THREE.Mesh(new THREE.PlaneGeometry(MAZE_W*CELL, MAZE_H*CELL), matPlafond);
+  plafond.rotation.x = Math.PI/2;
+  plafond.position.set(MAZE_W*CELL/2, WALL_H, MAZE_H*CELL/2);
+  plafond.receiveShadow = true;
+  scene.add(plafond);
+
+  ajouterDetailsPlafond(matMurNS);
+}
+
+/* Poutres transversales, moulures au raccord mur/plafond et chaines suspendues :
+   rendent le plafond concret et oppressant plutot qu'un simple plan texture au loin. */
+function ajouterDetailsPlafond(matBois){
+  var matPoutre = new THREE.MeshStandardMaterial({color:0x14100c, roughness:1, metalness:0.05});
+  var matChaine = new THREE.MeshStandardMaterial({color:0x1c1a17, roughness:0.6, metalness:0.6});
+  var groupe = new THREE.Group();
+
+  /* moulure continue courant le long du sommet de chaque mur nord/sud detecte */
+  var geoCorniche = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  for(var x=0; x<MAZE_W; x++){
+    for(var y=0; y<MAZE_H; y++){
+      var c = cells[x][y];
+      var cx = x*CELL + CELL/2, cz = y*CELL + CELL/2;
+      if(c.N){
+        var b1 = new THREE.Mesh(new THREE.BoxGeometry(CELL+WALL_T, 0.1, 0.16), matPoutre);
+        b1.position.set(cx, WALL_H-0.06, (y+1)*CELL);
+        groupe.add(b1);
+      }
+      if(c.E){
+        var b2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, CELL+WALL_T), matPoutre);
+        b2.position.set((x+1)*CELL, WALL_H-0.06, cz);
+        groupe.add(b2);
+      }
+    }
+  }
+
+  /* poutres transversales massives tous les 3 cases, avec un leger affaissement
+     aleatoire pour casser toute regularite artificielle */
+  for(var gx=1; gx<MAZE_W; gx+=3){
+    var poutre = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, MAZE_H*CELL), matPoutre);
+    poutre.position.set(gx*CELL, WALL_H-0.14 - Math.random()*0.05, MAZE_H*CELL/2);
+    poutre.castShadow = true;
+    groupe.add(poutre);
+  }
+  for(var gy=1; gy<MAZE_H; gy+=3){
+    var poutre2 = new THREE.Mesh(new THREE.BoxGeometry(MAZE_W*CELL, 0.28, 0.22), matPoutre);
+    poutre2.position.set(MAZE_W*CELL/2, WALL_H-0.14 - Math.random()*0.05, gy*CELL);
+    poutre2.castShadow = true;
+    groupe.add(poutre2);
+  }
+
+  /* chaines suspendues eparses : dans le noir, seul le faisceau de la lampe les revele
+     brusquement, ce qui brise la monotonie du plafond et cree des sursauts visuels */
+  var nbChaines = 22;
+  for(var i=0; i<nbChaines; i++){
+    var x2 = 1 + Math.random()*(MAZE_W-2);
+    var y2 = 1 + Math.random()*(MAZE_H-2);
+    var longueur = 0.5 + Math.random()*1.6;
+    var chaine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, longueur, 5), matChaine);
+    chaine.position.set(x2*CELL, WALL_H - longueur/2, y2*CELL);
+    groupe.add(chaine);
+    if(Math.random() < 0.4){
+      var crochet = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 5, 8), matChaine);
+      crochet.rotation.x = Math.PI/2;
+      crochet.position.set(x2*CELL, WALL_H - longueur - 0.02, y2*CELL);
+      groupe.add(crochet);
+    }
+  }
+
+  scene.add(groupe);
+}
+
+function ajouterEclairageAmbiance(){
+  var ambiante = new THREE.AmbientLight(0x2a2a38, 0.75);
+  scene.add(ambiante);
+
+  var nbLampes = 10;
+  for(var i=0; i<nbLampes; i++){
+    var x = 1 + Math.floor(Math.random()*(MAZE_W-2));
+    var y = 1 + Math.floor(Math.random()*(MAZE_H-2));
+    var p = centreMonde({x:x,y:y});
+    var lum = new THREE.PointLight(0xffae55, 0.7, CELL*2.8, 2);
+    lum.position.set(p.x, WALL_H*0.7, p.z);
+    lum.userData.baseIntensite = 0.7;
+    lum.userData.dephasage = Math.random()*10;
+    scene.add(lum);
+    lampesFlickering.push(lum);
+  }
+}
+var lampesFlickering = [];
+
+function creerSortie(){
+  var p = centreMonde(caseSortie);
+  var lum = new THREE.PointLight(0x7fd0ff, 1.4, CELL*3, 2);
+  lum.position.set(p.x, WALL_H*0.6, p.z);
+  scene.add(lum);
+
+  var geo = new THREE.TorusGeometry(0.7, 0.06, 8, 24);
+  var mat = new THREE.MeshStandardMaterial({color:0x9fd8ff, emissive:0x2a6b8a, emissiveIntensity:1.2});
+  var portail = new THREE.Mesh(geo, mat);
+  portail.position.set(p.x, WALL_H*0.5, p.z);
+  scene.add(portail);
+  window._portail = portail;
+}
+
+function creerTextureTacheSang(){
+  var taille = 128;
+  var cnv = document.createElement('canvas'); cnv.width = taille; cnv.height = taille;
+  var ctx = cnv.getContext('2d');
+  var cx = taille/2, cy = taille/2;
+  var nbBlobs = 5 + Math.floor(Math.random()*5);
+  for(var i=0; i<nbBlobs; i++){
+    var bx = cx + (Math.random()-0.5)*taille*0.55;
+    var by = cy + (Math.random()-0.5)*taille*0.55;
+    var r = 8 + Math.random()*22;
+    var grad = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+    var teinte = Math.random() > 0.5 ? '58,4,4' : '38,2,2';
+    grad.addColorStop(0, 'rgba('+teinte+',0.85)');
+    grad.addColorStop(0.7, 'rgba('+teinte+',0.5)');
+    grad.addColorStop(1, 'rgba('+teinte+',0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, r, r*(0.55+Math.random()*0.5), Math.random()*Math.PI, 0, Math.PI*2);
+    ctx.fill();
+  }
+  for(var s=0; s<12; s++){
+    var sx = cx + (Math.random()-0.5)*taille*0.85, sy = cy + (Math.random()-0.5)*taille*0.85;
+    ctx.fillStyle = 'rgba(48,3,3,0.55)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1+Math.random()*3, 0, Math.PI*2);
+    ctx.fill();
+  }
+  var tex = new THREE.CanvasTexture(cnv);
+  return tex;
+}
+
+/* geometrie plate d'une fleche de sang : la pointe est orientee vers +Z local, ce qui
+   permet de l'orienter simplement avec mesh.rotation.y = atan2(dx, dz) (meme convention
+   que celle deja utilisee pour orienter la creature vers le joueur).
+   Le trait suit une ligne centrale jitteree (largeur variable, legers a-coups) plutot
+   qu'un triangle parfait, pour ressembler a un doigt trempe dans le sang plutot qu'a
+   une fleche de signalisation. */
+function creerGeometrieFlecheSangDessinee(longueur){
+  var L = longueur || 1.15;
+  var nbSegs = 5;
+  var largeurBase = 0.05 + Math.random()*0.025;
+  var pts = [];
+  for(var i=0; i<=nbSegs; i++){
+    var t = i/nbSegs;
+    var z = -L*0.42 + t*L*0.7;
+    var x = (Math.random()-0.5)*0.11*(1 - Math.abs(t-0.5)*1.3);
+    pts.push({x:x, z:z});
+  }
+  var verts = [];
+  function tri(a,b,c){ verts.push(a.x,0,a.z, b.x,0,b.z, c.x,0,c.z); }
+  for(var s=0; s<pts.length-1; s++){
+    var t0 = s/(pts.length-1), t1 = (s+1)/(pts.length-1);
+    var w0 = largeurBase*(0.45 + (1-t0)*0.95);
+    var w1 = largeurBase*(0.45 + (1-t1)*0.95);
+    var p0 = pts[s], p1 = pts[s+1];
+    var dx0 = p1.x-p0.x, dz0 = p1.z-p0.z;
+    var len0 = Math.sqrt(dx0*dx0+dz0*dz0) || 1;
+    var nx = -dz0/len0, nz = dx0/len0;
+    var a = {x:p0.x+nx*w0, z:p0.z+nz*w0}, b = {x:p0.x-nx*w0, z:p0.z-nz*w0};
+    var c = {x:p1.x+nx*w1, z:p1.z+nz*w1}, d = {x:p1.x-nx*w1, z:p1.z-nz*w1};
+    tri(a,b,c); tri(b,d,c);
+  }
+  /* pointe en V, legerement asymetrique, plutot qu'une tete triangulaire nette */
+  var tip = pts[pts.length-1];
+  var tipZ = tip.z + L*0.15;
+  var headW = 0.15 + Math.random()*0.06;
+  var apex = {x:tip.x+(Math.random()-0.5)*0.05, z:tipZ};
+  var gauche = {x:tip.x-headW+(Math.random()-0.5)*0.05, z:tip.z-0.015};
+  var droite = {x:tip.x+headW+(Math.random()-0.5)*0.06, z:tip.z-0.03};
+  tri(apex, gauche, droite);
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function placerTracesDeSang(){
+  var texTache = creerTextureTacheSang();
+
+  /* eclaboussures dispersees dans tout le labyrinthe : servent aussi a noyer les
+     indices directionnels parmi le decor, pour qu'ils ne sautent pas aux yeux */
+  var nbTaches = 24;
+  for(var i=0; i<nbTaches; i++){
+    var cx = Math.floor(Math.random()*MAZE_W), cy = Math.floor(Math.random()*MAZE_H);
+    var centre = centreMonde({x:cx, y:cy});
+    var taille = 1.0 + Math.random()*1.7;
+    var geo = new THREE.PlaneGeometry(taille, taille);
+    var mat = new THREE.MeshStandardMaterial({map:texTache, transparent:true, roughness:1, depthWrite:false});
+    var plan = new THREE.Mesh(geo, mat);
+    plan.rotation.x = -Math.PI/2;
+    plan.rotation.z = Math.random()*Math.PI*2;
+    plan.position.set(
+      centre.x + (Math.random()-0.5)*CELL*0.7,
+      0.018,
+      centre.z + (Math.random()-0.5)*CELL*0.7
+    );
+    scene.add(plan);
+  }
+
+  /* indices directionnels caches parmi les taches : suivent le veritable plus court
+     chemin vers la sortie. Nettement moins nombreux qu'avant et espaces de facon
+     irreguliere, pour rester discrets et credibles ("tracés a la main"). */
+  var chemin = bfsChemin({x:0,y:0}, caseSortie);
+  var matFleche = new THREE.MeshStandardMaterial({color:0x430707, roughness:1, metalness:0, side:THREE.DoubleSide});
+  var matGoutte = new THREE.MeshStandardMaterial({color:0x3a0505, roughness:1, metalness:0, side:THREE.DoubleSide, transparent:true, opacity:0.75});
+  for(var p=1; p<chemin.length-1; p += 4 + Math.floor(Math.random()*3)){
+    if(Math.random() < 0.3) continue; /* saute certains points pour espacer encore plus */
+    var actuel = chemin[p];
+    var suivant = chemin[p+1];
+    if(!suivant) break;
+    var centreActuel = centreMonde(actuel);
+    var centreSuivant = centreMonde(suivant);
+    var dx = centreSuivant.x - centreActuel.x;
+    var dz = centreSuivant.z - centreActuel.z;
+    if(Math.abs(dx) < 0.001 && Math.abs(dz) < 0.001) continue;
+    var geoFleche = creerGeometrieFlecheSangDessinee(1.0 + Math.random()*0.4);
+    var flecheMesh = new THREE.Mesh(geoFleche, matFleche);
+    var baseX = centreActuel.x + (Math.random()-0.5)*0.6;
+    var baseZ = centreActuel.z + (Math.random()-0.5)*0.6;
+    flecheMesh.rotation.y = Math.atan2(dx, dz) + (Math.random()-0.5)*0.3;
+    flecheMesh.position.set(baseX, 0.02, baseZ);
+    scene.add(flecheMesh);
+
+    /* quelques gouttes eparpillees autour du trait, comme un doigt qui a hesite */
+    var nbGouttes = 2 + Math.floor(Math.random()*3);
+    for(var g=0; g<nbGouttes; g++){
+      var goutte = new THREE.Mesh(new THREE.CircleGeometry(0.02 + Math.random()*0.035, 6), matGoutte);
+      goutte.rotation.x = -Math.PI/2;
+      goutte.position.set(
+        baseX + (Math.random()-0.5)*0.5,
+        0.019,
+        baseZ + (Math.random()-0.5)*0.5
+      );
+      scene.add(goutte);
+    }
+  }
+}
+
+function placerPiles(){
+  var candidates = [];
+  for(var x=0; x<MAZE_W; x++){
+    for(var y=0; y<MAZE_H; y++){
+      var loin = Math.abs(x-0)+Math.abs(y-0) > 3 && Math.abs(x-caseSortie.x)+Math.abs(y-caseSortie.y) > 2;
+      if(loin) candidates.push({x:x,y:y});
+    }
+  }
+  var nbPiles = 5;
+  var geo = new THREE.SphereGeometry(0.16, 8, 8);
+  var mat = new THREE.MeshStandardMaterial({color:0xd9c14a, emissive:0xd9c14a, emissiveIntensity:0.9});
+  for(var i=0; i<nbPiles && candidates.length>0; i++){
+    var idx = Math.floor(Math.random()*candidates.length);
+    var c = candidates.splice(idx,1)[0];
+    var p = centreMonde(c);
+    var mesh = new THREE.Mesh(geo, mat.clone());
+    mesh.position.set(p.x + (Math.random()-0.5)*2, 0.9, p.z + (Math.random()-0.5)*2);
+    var lumiere = new THREE.PointLight(0xd9c14a, 0.4, 2.2, 2);
+    mesh.add(lumiere);
+    scene.add(mesh);
+    objetsPiles.push(mesh);
+  }
+}
+
+function creerPoussiere(){
+  var nb = isTouchDevice ? 130 : 260;
+  var positions = new Float32Array(nb*3);
+  for(var i=0; i<nb; i++){
+    positions[i*3]   = Math.random()*MAZE_W*CELL;
+    positions[i*3+1] = 0.25 + Math.random()*(WALL_H-0.5);
+    positions[i*3+2] = Math.random()*MAZE_H*CELL;
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  var mat = new THREE.PointsMaterial({
+    color:0xffe9c4, size:0.028, transparent:true, opacity:0.5,
+    depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true
+  });
+  var points = new THREE.Points(geo, mat);
+  scene.add(points);
+  window._poussiere = points;
+}
+
+function creerTexturePeauCreature(){
+  var taille = 256;
+  var cnv = document.createElement('canvas'); cnv.width = taille; cnv.height = taille;
+  var ctx = cnv.getContext('2d');
+  ctx.fillStyle = '#302722'; ctx.fillRect(0, 0, taille, taille);
+  var img = ctx.getImageData(0, 0, taille, taille);
+  var d = img.data;
+  for(var i=0; i<d.length; i+=4){
+    var bruit = (Math.random()-0.5)*50;
+    d[i]   = Math.max(0, Math.min(255, 46+bruit));
+    d[i+1] = Math.max(0, Math.min(255, 38+bruit*0.85));
+    d[i+2] = Math.max(0, Math.min(255, 33+bruit*0.75));
+  }
+  ctx.putImageData(img, 0, 0);
+
+  /* larges zones de chair a vif et d'ecorchures : rompent la peau tendue par endroits */
+  for(var t=0; t<34; t++){
+    var tx = Math.random()*taille, ty = Math.random()*taille, r = 6+Math.random()*26;
+    var grad = ctx.createRadialGradient(tx, ty, 0, tx, ty, r);
+    var choix = Math.random();
+    if(choix < 0.4){ grad.addColorStop(0, 'rgba(6,4,6,0.6)'); }
+    else if(choix < 0.75){ grad.addColorStop(0, 'rgba(90,20,26,0.42)'); }
+    else { grad.addColorStop(0, 'rgba(120,40,30,0.5)'); }
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI*2); ctx.fill();
+  }
+
+  /* reseau de veines sombres saillantes */
+  ctx.globalAlpha = 0.45;
+  for(var v=0; v<40; v++){
+    ctx.strokeStyle = '#0d0708';
+    ctx.lineWidth = 0.6 + Math.random()*1.6;
+    ctx.beginPath();
+    var sx = Math.random()*taille, sy = Math.random()*taille;
+    ctx.moveTo(sx, sy);
+    var segs = 3 + Math.floor(Math.random()*3);
+    for(var seg=0; seg<segs; seg++){ sx += (Math.random()-0.5)*30; sy += (Math.random()-0.5)*30; ctx.lineTo(sx, sy); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  /* cicatrices/coutures figees, plus claires, en travers du corps */
+  ctx.globalAlpha = 0.55;
+  for(var s2=0; s2<10; s2++){
+    var sx2 = Math.random()*taille, sy2 = Math.random()*taille;
+    var ang = Math.random()*Math.PI;
+    var long2 = 14 + Math.random()*40;
+    ctx.strokeStyle = '#8a7a70';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(sx2, sy2);
+    ctx.lineTo(sx2+Math.cos(ang)*long2, sy2+Math.sin(ang)*long2);
+    ctx.stroke();
+    var nb = Math.floor(long2/6);
+    for(var k=0; k<nb; k++){
+      var px = sx2 + Math.cos(ang)*long2*(k/nb);
+      var py = sy2 + Math.sin(ang)*long2*(k/nb);
+      ctx.beginPath();
+      ctx.moveTo(px - Math.sin(ang)*4, py + Math.cos(ang)*4);
+      ctx.lineTo(px + Math.sin(ang)*4, py - Math.cos(ang)*4);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  var tex = new THREE.CanvasTexture(cnv);
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/* Texture procedurale pour les lambeaux de chair tendus (cape/ailes de peau dans le dos) :
+   membrane sombre, veinee, dechiree sur les bords. */
+function creerTextureMembrane(){
+  var taille = 128;
+  var cnv = document.createElement('canvas'); cnv.width = taille; cnv.height = taille;
+  var ctx = cnv.getContext('2d');
+  ctx.clearRect(0,0,taille,taille);
+  var grad = ctx.createLinearGradient(0,0,0,taille);
+  grad.addColorStop(0, 'rgba(28,14,14,0.92)');
+  grad.addColorStop(1, 'rgba(10,4,4,0.75)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,taille,taille);
+  ctx.strokeStyle = 'rgba(60,10,10,0.5)';
+  for(var v=0; v<9; v++){
+    ctx.lineWidth = 0.7 + Math.random();
+    ctx.beginPath();
+    var sx = Math.random()*taille;
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx + (Math.random()-0.5)*40, taille);
+    ctx.stroke();
+  }
+  var tex = new THREE.CanvasTexture(cnv);
+  return tex;
+}
+
+function creerMonstre(){
+  var racine = new THREE.Group();
+  var texPeau = creerTexturePeauCreature();
+  var matPeau = new THREE.MeshStandardMaterial({map:texPeau, color:0x9c9488, roughness:0.95, metalness:0});
+  var matOs = new THREE.MeshStandardMaterial({color:0xc9c0ac, roughness:0.85, metalness:0.05});
+  var matGriffe = new THREE.MeshStandardMaterial({color:0x14100c, roughness:0.5, metalness:0.15});
+  var texMembrane = creerTextureMembrane();
+  var matMembrane = new THREE.MeshStandardMaterial({map:texMembrane, color:0x8a3030, roughness:1, side:THREE.DoubleSide, transparent:true, opacity:0.94});
+
+  var bassin = new THREE.Group();
+  racine.add(bassin);
+
+  /* jambes digitigrades, tres maigres, articulees en arriere comme une bete plutot
+     qu'un humain : rend la silhouette immediatement "fausse" meme de loin */
+  function creerJambe(signe){
+    var jambe = new THREE.Group();
+    jambe.position.set(0.15*signe, 0.86, 0);
+    var cuisse = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.78, 6), matPeau);
+    cuisse.position.y = -0.38; cuisse.rotation.x = 0.5;
+    jambe.add(cuisse);
+    var tibia = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.03, 0.82, 6), matPeau);
+    tibia.position.set(0, -0.86, 0.32); tibia.rotation.x = -0.85;
+    jambe.add(tibia);
+    var pied = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.26, 5), matGriffe);
+    pied.position.set(0, -1.28, 0.02); pied.rotation.x = Math.PI/2 + 0.3;
+    jambe.add(pied);
+    return jambe;
+  }
+  var jambeG = creerJambe(-1); bassin.add(jambeG);
+  var jambeD = creerJambe(1); bassin.add(jambeD);
+
+  var pivotTorse = new THREE.Group();
+  pivotTorse.position.y = 0.92;
+  pivotTorse.rotation.x = 0.42; /* penche en avant, posture cassee et predatrice */
+  bassin.add(pivotTorse);
+
+  var torse = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.26, 1.1, 8), matPeau);
+  torse.position.y = 0.48;
+  torse.scale.set(0.78, 1, 0.46); /* aplati, decharne */
+  pivotTorse.add(torse);
+
+  /* cage thoracique partiellement a nu : cotes visibles saillant sous une peau trop
+     tendue, l'un des details qui rend la creature "anatomiquement fausse" et derangeante */
+  for(var r=0; r<5; r++){
+    var cote = new THREE.Mesh(new THREE.TorusGeometry(0.135 - r*0.006, 0.011, 4, 10, Math.PI*0.95), matOs);
+    cote.position.set(0, 0.72 - r*0.09, 0.02);
+    cote.rotation.y = Math.PI/2;
+    cote.rotation.z = Math.PI*0.5;
+    pivotTorse.add(cote);
+  }
+
+  /* rangee d'epines vertebrales le long du dos, de taille decroissante */
+  for(var sp=0; sp<7; sp++){
+    var epine = new THREE.Mesh(new THREE.ConeGeometry(0.028 - sp*0.0022, 0.16 - sp*0.012, 5), matOs);
+    epine.position.set(0, 0.98 - sp*0.135, -0.11 + sp*0.006);
+    epine.rotation.x = -1.15 + sp*0.05;
+    pivotTorse.add(epine);
+  }
+
+  for(var side=-1; side<=1; side+=2){
+    var omoplate = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 5), matPeau);
+    omoplate.position.set(0.21*side, 0.94, -0.1);
+    omoplate.rotation.x = -0.7; omoplate.rotation.z = side*0.4;
+    pivotTorse.add(omoplate);
+  }
+
+  /* lambeaux de peau/membrane dechiquetee tombant du dos, comme des ailes atrophiees :
+     bougent legerement dans animerMonstreOrganique pour un effet tres inconfortable */
+  var membraneG = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.75, 4, 3), matMembrane);
+  membraneG.position.set(-0.18, 0.55, -0.14);
+  membraneG.rotation.y = 0.5; membraneG.rotation.z = 0.35;
+  pivotTorse.add(membraneG);
+  var membraneD = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.75, 4, 3), matMembrane.clone());
+  membraneD.position.set(0.18, 0.55, -0.14);
+  membraneD.rotation.y = -0.5; membraneD.rotation.z = -0.35;
+  pivotTorse.add(membraneD);
+
+  var cou = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.095, 0.52, 6), matPeau);
+  cou.position.y = 1.12;
+  pivotTorse.add(cou);
+
+  var pivotTete = new THREE.Group();
+  pivotTete.position.y = 1.44;
+  pivotTorse.add(pivotTete);
+
+  var tete = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 9), matPeau);
+  tete.scale.set(0.68, 1.42, 0.78); /* fortement allongee, cranienne, presque insectoide */
+  tete.rotation.z = 0.36; /* tete penchee en permanence, posture "brisee" */
+  pivotTete.add(tete);
+
+  /* excroissances osseuses asymetriques sur le crane : casse toute symetrie rassurante */
+  var excroA = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.14, 5), matOs);
+  excroA.position.set(-0.06, 0.2, 0.02); excroA.rotation.z = -0.4; excroA.rotation.x = 0.3;
+  tete.add(excroA);
+  var excroB = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 5), matOs);
+  excroB.position.set(0.1, 0.16, -0.04); excroB.rotation.z = 0.6; excroB.rotation.x = -0.2;
+  tete.add(excroB);
+
+  /* orbites sombres et creuses, tres enfoncees : pas d'yeux "lisibles" au repos.
+     Une lueur rouge tres faible (braise) est toujours presente et s'intensifie
+     brutalement lorsque la creature traque, pour que son regard surprenne plutot
+     que de reposer sur un effet lumineux permanent et previsible. */
+  var matOrbite = new THREE.MeshStandardMaterial({color:0x020202, roughness:1, emissive:0x5a0000, emissiveIntensity:0.12});
+  var geoOrbite = new THREE.SphereGeometry(0.038, 6, 6);
+  var orbiteG = new THREE.Mesh(geoOrbite, matOrbite.clone());
+  orbiteG.position.set(-0.078, 0.06, 0.15);
+  var orbiteD = new THREE.Mesh(geoOrbite, matOrbite.clone());
+  orbiteD.position.set(0.092, 0.02, 0.155); /* legerement asymetriques */
+  tete.add(orbiteG); tete.add(orbiteD);
+
+  /* machoire beante et disproportionnee, garnie de dents irregulieres : le trait le
+     plus immediatement "monstrueux" vu de face */
+  var machoire = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.15, 6), matPeau);
+  machoire.position.set(0, -0.16, 0.13);
+  machoire.rotation.x = Math.PI;
+  tete.add(machoire);
+  var nbDents = 9;
+  for(var dd=0; dd<nbDents; dd++){
+    var angle = (dd/(nbDents-1) - 0.5) * 2.3;
+    var dent = new THREE.Mesh(new THREE.ConeGeometry(0.008 + Math.random()*0.006, 0.045 + Math.random()*0.03, 4), matOs);
+    dent.position.set(Math.sin(angle)*0.058, -0.06 - Math.random()*0.02, 0.13 + Math.cos(angle)*0.028);
+    dent.rotation.x = Math.PI + (Math.random()-0.5)*0.3;
+    tete.add(dent);
+  }
+
+  /* bras tres longs et desarticules, mains griffues aux doigts individualises */
+  function creerBras(signe){
+    var epaule = new THREE.Group();
+    epaule.position.set(0.25*signe, 1.0, 0);
+    epaule.rotation.z = signe*0.2;
+
+    var bras = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.034, 1.05, 6), matPeau);
+    bras.position.y = -0.52;
+    epaule.add(bras);
+
+    var avantBras = new THREE.Group();
+    avantBras.position.y = -1.05;
+    avantBras.rotation.x = 0.14;
+    epaule.add(avantBras);
+    var avantBrasMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.024, 1.15, 6), matPeau);
+    avantBrasMesh.position.y = -0.57;
+    avantBras.add(avantBrasMesh);
+
+    var paume = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), matPeau);
+    paume.position.y = -1.16;
+    paume.scale.set(0.8, 0.6, 1.1);
+    avantBras.add(paume);
+
+    /* doigts allonges se terminant en griffes noires acerees, ecartes de facon
+       legerement erratique pour eviter une main trop "propre" */
+    var nbDoigts = 4;
+    for(var fi=0; fi<nbDoigts; fi++){
+      var ecart = (fi/(nbDoigts-1) - 0.5) * 0.16;
+      var doigt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.14, 4), matPeau);
+      doigt.position.set(ecart, -1.24, 0.02 + Math.random()*0.01);
+      doigt.rotation.x = 0.25 + Math.random()*0.15;
+      avantBras.add(doigt);
+      var griffe = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.09, 4), matGriffe);
+      griffe.position.set(ecart, -1.32, 0.06);
+      griffe.rotation.x = 0.35;
+      avantBras.add(griffe);
+    }
+
+    epaule.userData.avantBras = avantBras;
+    return epaule;
+  }
+  var brasG = creerBras(-1); pivotTorse.add(brasG);
+  var brasD = creerBras(1); pivotTorse.add(brasD);
+
+  racine.userData.yeux = [orbiteG, orbiteD];
+  racine.userData.pivotTete = pivotTete;
+  racine.userData.pivotTorse = pivotTorse;
+  racine.userData.brasG = brasG;
+  racine.userData.brasD = brasD;
+  racine.userData.membranes = [membraneG, membraneD];
+
+  racine.traverse(function(obj){ if(obj.isMesh){ obj.castShadow = true; } });
+
+  return racine;
+}
+
+/* anime la creature de tremblements et de secousses non naturelles : discrets en
+   errance, violents et desarticules en traque, pour que sa seule vue reste derangeante
+   meme une fois reperee (et non plus une simple silhouette figee) */
+function animerMonstreOrganique(tempsEcoule){
+  var m = monstre.mesh;
+  if(!m || !m.userData.pivotTete) return;
+  var intensite = monstre.etatIA === 'traque' ? 1 : 0.3;
+  var t = tempsEcoule;
+
+  m.userData.pivotTete.rotation.y = Math.sin(t*3.1)*0.28*intensite + Math.sin(t*11.3)*0.09*intensite;
+  m.userData.pivotTorse.rotation.z = Math.sin(t*5.2)*0.1*intensite;
+
+  var secousse = intensite * (monstre.etatIA === 'traque' ? 1.5 : 0.5);
+  m.userData.brasG.rotation.x = Math.sin(t*9.3)*0.55*secousse;
+  m.userData.brasG.rotation.z = -0.16 + Math.sin(t*6.1+1)*0.32*secousse;
+  m.userData.brasD.rotation.x = Math.sin(t*8.7+2)*0.55*secousse;
+  m.userData.brasD.rotation.z = 0.16 + Math.sin(t*7.4+3)*0.32*secousse;
+  if(m.userData.brasG.userData.avantBras) m.userData.brasG.userData.avantBras.rotation.x = 0.14 + Math.sin(t*13+1)*0.4*secousse;
+  if(m.userData.brasD.userData.avantBras) m.userData.brasD.userData.avantBras.rotation.x = 0.14 + Math.sin(t*12+2)*0.4*secousse;
+
+  if(m.userData.membranes){
+    m.userData.membranes[0].rotation.z = 0.35 + Math.sin(t*4.3)*0.08*intensite;
+    m.userData.membranes[1].rotation.z = -0.35 - Math.sin(t*4.7+1)*0.08*intensite;
+  }
+}
+
+/* =========================================================================
+   AUDIO - fichiers reels + petits retours synthetiques minimaux
+   L'ambiance horrifique (musique, cris lointains, alertes, presence, attaques)
+   repose entierement sur les fichiers audio fournis a cote de ce document :
+     horror-music.wav (musique de fond, tourne en boucle continue)
+     fear.wav / distant.wav (evenements lointains, espaces dans le temps)
+     alerte.wav (chaque fois qu'un message "elle vous entend/sent/voit" apparait)
+     near.wav / near-2.wav (la creature est proche)
+     attack.wav / attack-2.wav / attack-3.wav (coup recu)
+   Seuls quelques tres courts retours fonctionnels (tir, impact, ramassage de
+   pile, victoire au combat, effondrement de la creature) restent synthetises
+   via une API Audio minimale, car ce ne sont pas des effets d'ambiance mais
+   de simples confirmations d'action necessaires a la lisibilite du jeu.
+   ========================================================================= */
+var audioCtx = null;
+var gainMaitre = null;
+
+var FICHIERS_AUDIO = {
+  musique:  'horror-music.wav',
+  fear:     'fear.wav',
+  distant:  'distant.wav',
+  alerte:   'alerte.wav',
+  near:     ['near.wav', 'near-2.wav'],
+  attack:   ['attack.wav', 'attack-2.wav', 'attack-3.wav']
+};
+
+var elMusique = null;
+var elAlerte = null;
+var elFear = null;
+var elDistant = null;
+var elsNear = [];
+var elsAttack = [];
+
+var dernierAmbiantJoue = -99;
+var dernierNearJoue = -99;
+var INTERVALLE_AMBIANT_MIN = 26;
+var INTERVALLE_AMBIANT_MAX = 46;
+var COOLDOWN_NEAR = 9;
+
+function creerElementAudio(fichier, volume, boucle){
+  var a = new Audio(fichier);
+  a.volume = volume;
+  a.loop = !!boucle;
+  a.preload = 'auto';
+  return a;
+}
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  gainMaitre = audioCtx.createGain();
+  gainMaitre.gain.value = sonActif ? 0.5 : 0;
+  gainMaitre.connect(audioCtx.destination);
+
+  /* debloque la lecture audio sur les navigateurs mobiles strictes (iOS notamment) */
+  var micro = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+  var microSrc = audioCtx.createBufferSource();
+  microSrc.buffer = micro; microSrc.connect(audioCtx.destination); microSrc.start();
+
+  elMusique = creerElementAudio(FICHIERS_AUDIO.musique, 0.55, true);
+  elFear = creerElementAudio(FICHIERS_AUDIO.fear, 0.8, false);
+  elDistant = creerElementAudio(FICHIERS_AUDIO.distant, 0.7, false);
+  elAlerte = creerElementAudio(FICHIERS_AUDIO.alerte, 0.85, false);
+  elsNear = FICHIERS_AUDIO.near.map(function(f){ return creerElementAudio(f, 0.8, false); });
+  elsAttack = FICHIERS_AUDIO.attack.map(function(f){ return creerElementAudio(f, 0.95, false); });
+
+  appliquerVolumeGlobal();
+  var lancement = elMusique.play();
+  if(lancement && lancement.catch) lancement.catch(function(){});
+
+  planifierEvenementAmbiant();
+}
+
+function appliquerVolumeGlobal(){
+  var v = sonActif ? 1 : 0;
+  [elMusique, elFear, elDistant, elAlerte].forEach(function(el){ if(el) el.muted = !sonActif; });
+  elsNear.forEach(function(el){ el.muted = !sonActif; });
+  elsAttack.forEach(function(el){ el.muted = !sonActif; });
+  if(gainMaitre) gainMaitre.gain.setTargetAtTime(sonActif ? 0.5 : 0, audioCtx.currentTime, 0.1);
+}
+
+function rejouer(el){
+  if(!el || !sonActif) return;
+  try{
+    el.currentTime = 0;
+    var p = el.play();
+    if(p && p.catch) p.catch(function(){});
+  } catch(e){}
+}
+
+/* fear.wav et distant.wav : joues a intervalles assez espaces, et decales l'un
+   de l'autre (jamais rapproches), pour ponctuer le silence sans devenir previsible */
+function planifierEvenementAmbiant(){
+  var delai = (INTERVALLE_AMBIANT_MIN + Math.random()*(INTERVALLE_AMBIANT_MAX - INTERVALLE_AMBIANT_MIN)) * 1000;
+  setTimeout(function(){
+    if(etat === 'jouer'){
+      var choix = Math.random() < 0.5 ? elFear : elDistant;
+      rejouer(choix);
+    }
+    planifierEvenementAmbiant();
+  }, delai);
+}
+
+/* declenchee par afficherAlerteApproche : "elle vous entend/sent/voit" */
+function jouerAlerteSonore(){
+  rejouer(elAlerte);
+}
+
+/* declenchee quand la creature devient proche */
+function jouerProximiteSonore(){
+  var maintenant = performance.now()/1000;
+  if(maintenant - dernierNearJoue < COOLDOWN_NEAR) return;
+  dernierNearJoue = maintenant;
+  var choix = elsNear[Math.floor(Math.random()*elsNear.length)];
+  rejouer(choix);
+}
+
+/* declenchee a chaque coup recu par le joueur */
+function jouerAttaqueSonore(){
+  var choix = elsAttack[Math.floor(Math.random()*elsAttack.length)];
+  rejouer(choix);
+}
+
+/* ---------- petits retours synthetiques minimaux (pas d'ambiance) ---------- */
+function jouerBip(freq){
+  if(!audioCtx || !sonActif) return;
+  var o = audioCtx.createOscillator(); o.type='sine'; o.frequency.value = freq;
+  var g = audioCtx.createGain(); g.gain.value = 0.0001;
+  o.connect(g); g.connect(gainMaitre);
+  var t = audioCtx.currentTime;
+  g.gain.exponentialRampToValueAtTime(0.3, t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+0.22);
+  o.start(t); o.stop(t+0.25);
+}
+
+function jouerTir(){
+  if(!audioCtx || !sonActif) return;
+  var t = audioCtx.currentTime;
+  var o = audioCtx.createOscillator(); o.type = 'square';
+  o.frequency.setValueAtTime(1200, t);
+  o.frequency.exponentialRampToValueAtTime(200, t+0.09);
+  var g = audioCtx.createGain(); g.gain.value = 0.0001;
+  g.gain.exponentialRampToValueAtTime(0.28, t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+0.14);
+  o.connect(g); g.connect(gainMaitre);
+  o.start(t); o.stop(t+0.15);
+}
+
+function jouerImpact(){
+  if(!audioCtx || !sonActif) return;
+  var t = audioCtx.currentTime;
+  var o = audioCtx.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(180, t);
+  o.frequency.exponentialRampToValueAtTime(60, t+0.3);
+  var og = audioCtx.createGain(); og.gain.value = 0.3;
+  o.connect(og); og.connect(gainMaitre);
+  o.start(t); o.stop(t+0.32);
+}
+
+function jouerVictoireCombat(){
+  if(!audioCtx || !sonActif) return;
+  var t = audioCtx.currentTime;
+  var notes = [440, 587, 740];
+  for(var idx=0; idx<notes.length; idx++){
+    (function(freq, i){
+      var o = audioCtx.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+      var g = audioCtx.createGain();
+      var debut = t + i*0.11;
+      g.gain.setValueAtTime(0.0001, debut);
+      g.gain.exponentialRampToValueAtTime(0.2, debut+0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, debut+0.5);
+      o.connect(g); g.connect(gainMaitre);
+      o.start(debut); o.stop(debut+0.55);
+    })(notes[idx], idx);
+  }
+}
+
+/* effondrement final de la creature : rugissement grave qui s'ecrase, distinct
+   des cris ambiants pour marquer clairement sa mort */
+function jouerMortCreature(){
+  if(!audioCtx || !sonActif) return;
+  var t = audioCtx.currentTime;
+  var o = audioCtx.createOscillator(); o.type='sawtooth';
+  o.frequency.setValueAtTime(340, t);
+  o.frequency.exponentialRampToValueAtTime(32, t+1.1);
+  var g = audioCtx.createGain(); g.gain.value = 0.0001;
+  g.gain.exponentialRampToValueAtTime(0.5, t+0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+1.2);
+  o.connect(g); g.connect(gainMaitre);
+  o.start(t); o.stop(t+1.25);
+
+  var o2 = audioCtx.createOscillator(); o2.type='square';
+  o2.frequency.setValueAtTime(900, t);
+  o2.frequency.exponentialRampToValueAtTime(120, t+0.4);
+  var g2 = audioCtx.createGain(); g2.gain.value = 0.0001;
+  g2.gain.exponentialRampToValueAtTime(0.18, t+0.03);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t+0.45);
+  o2.connect(g2); g2.connect(gainMaitre);
+  o2.start(t); o2.stop(t+0.5);
+}
+
+function basculerSon(){
+  sonActif = !sonActif;
+  document.getElementById('btn-son').textContent = 'SON: ' + (sonActif ? 'ON' : 'OFF');
+  appliquerVolumeGlobal();
+  if(sonActif && elMusique && elMusique.paused){
+    var p = elMusique.play();
+    if(p && p.catch) p.catch(function(){});
+  }
+}
+
+
+/* =========================================================================
+   VIBRATIONS (mobile)
+   ========================================================================= */
+function vibrer(motif){
+  if(navigator.vibrate){ navigator.vibrate(motif); }
+}
+
+/* =========================================================================
+   COLLISIONS
+   ========================================================================= */
+function resoudreCollisions(pos, rayon){
+  for(var iter=0; iter<2; iter++){
+    for(var i=0; i<wallBoxes.length; i++){
+      var box = wallBoxes[i];
+      var cx = Math.max(box.min.x, Math.min(pos.x, box.max.x));
+      var cz = Math.max(box.min.z, Math.min(pos.z, box.max.z));
+      var dx = pos.x - cx, dz = pos.z - cz;
+      var distSq = dx*dx + dz*dz;
+      if(distSq < rayon*rayon){
+        var dist = Math.sqrt(distSq);
+        if(dist < 1e-5){
+          pos.x += rayon;
+        } else {
+          var chevauchement = rayon - dist;
+          pos.x += (dx/dist)*chevauchement;
+          pos.z += (dz/dist)*chevauchement;
+        }
+      }
+    }
+  }
+}
+
+function aLigneDeVue(depuis, vers){
+  var dir = new THREE.Vector3().subVectors(vers, depuis);
+  var distance = dir.length();
+  if(distance < 0.001) return true;
+  dir.normalize();
+  raycaster.set(depuis, dir);
+  raycaster.far = distance;
+  var hits = raycaster.intersectObjects(wallMeshesFlat, false);
+  return hits.length === 0;
+}
+
+/* =========================================================================
+   INITIALISATION
+   ========================================================================= */
+function init(){
+  cells = genererLabyrinthe(MAZE_W, MAZE_H);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x030304, 0.042);
+
+  camera = new THREE.PerspectiveCamera(74, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.rotation.order = 'YXZ';
+
+  renderer = new THREE.WebGLRenderer({canvas: document.getElementById('game'), antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  /* les ombres dynamiques (lampe torche) ajoutent beaucoup a l'ambiance : activees sur
+     ordinateur, desactivees sur mobile par prudence pour la fluidite */
+  renderer.shadowMap.enabled = !isTouchDevice;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  raycaster = new THREE.Raycaster();
+  clock = new THREE.Clock();
+
+  construireMaillage();
+  ajouterEclairageAmbiance();
+  creerSortie();
+  placerPiles();
+  placerTracesDeSang();
+  creerPoussiere();
+
+  /* faible lumiere permanente, independante de la lampe torche : garantit une visibilite
+     minimale (silhouettes proches) meme lampe eteinte ou batterie epuisee */
+  var lueurPersonnelle = new THREE.PointLight(0x8899bb, 0.6, 4.4, 2);
+  camera.add(lueurPersonnelle);
+
+  var lampeTorche = new THREE.SpotLight(0xfff2d0, 0, 15, 0.42, 0.55, 1.6);
+  lampeTorche.position.set(0,0,0);
+  lampeTorche.castShadow = !isTouchDevice;
+  if(lampeTorche.castShadow){
+    lampeTorche.shadow.mapSize.set(768, 768);
+    lampeTorche.shadow.camera.near = 0.3;
+    lampeTorche.shadow.camera.far = 16;
+    lampeTorche.shadow.bias = -0.0015;
+  }
+  camera.add(lampeTorche);
+  camera.add(lampeTorche.target);
+  lampeTorche.target.position.set(0,0,-1);
+  window._lampeTorche = lampeTorche;
+
+  /* faisceau lumineux visible (effet volumetrique approche a moindre cout) */
+  var geoFaisceau = new THREE.ConeGeometry(2.3, 9, 20, 1, true);
+  var matFaisceau = new THREE.MeshBasicMaterial({
+    color:0xfff2d0, transparent:true, opacity:0.05, side:THREE.DoubleSide,
+    depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  var faisceau = new THREE.Mesh(geoFaisceau, matFaisceau);
+  faisceau.rotation.x = -Math.PI/2;
+  faisceau.position.set(0, 0, -4.6);
+  camera.add(faisceau);
+  window._faisceau = faisceau;
+
+  scene.add(camera);
+
+  monstre.mesh = creerMonstre();
+  var caseDepartMonstre = {x: MAZE_W-2, y: 1};
+  monstre.cell = caseDepartMonstre;
+  var pm = centreMonde(caseDepartMonstre);
+  monstre.pos.set(pm.x, 0, pm.z);
+  monstre.mesh.position.copy(monstre.pos);
+  scene.add(monstre.mesh);
+
+  window.addEventListener('resize', onResize);
+  document.getElementById('ecran-chargement').style.display = 'none';
+}
+
+function onResize(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/* =========================================================================
+   CONTROLES - CLAVIER / SOURIS (ordinateur)
+   ========================================================================= */
+document.addEventListener('keydown', function(e){
+  touches[e.code] = true;
+  if(e.code==='KeyF'){ basculerLampe(); }
+  if(e.code==='KeyM'){ basculerSon(); }
+  if(e.code==='Space'){ e.preventDefault(); tenterTir(); }
+});
+document.addEventListener('keyup', function(e){ touches[e.code] = false; });
+
+function demanderVerrouillagePointeur(){
+  var c = document.getElementById('game');
+  if(c.requestPointerLock){ c.requestPointerLock(); }
+}
+
+document.getElementById('game').addEventListener('mousedown', function(e){
+  if(etat !== 'jouer' || isTouchDevice || e.button !== 0) return;
+  if(document.pointerLockElement === document.getElementById('game')){
+    tenterTir();
+  } else {
+    demanderVerrouillagePointeur();
+  }
+});
+
+document.addEventListener('mousemove', function(e){
+  if(etat !== 'jouer' || isTouchDevice) return;
+  if(document.pointerLockElement === document.getElementById('game')){
+    joueur.yaw -= e.movementX * 0.0022;
+    joueur.pitch -= e.movementY * 0.0022;
+    joueur.pitch = Math.max(-1.3, Math.min(1.3, joueur.pitch));
+  }
+});
+
+/* =========================================================================
+   CONTROLES - TACTILE (mobile)
+   ========================================================================= */
+var joystickBase = document.getElementById('joystick-base');
+var joystickKnob = document.getElementById('joystick-knob');
+var zoneDeplacement = document.getElementById('zone-deplacement');
+var zoneRegard = document.getElementById('zone-regard');
+var btnTirerMobile = document.getElementById('btn-tirer-mobile');
+
+var joystickCentre = {x:0, y:0};
+var JOYSTICK_RAYON_MAX = 50;
+
+zoneDeplacement.addEventListener('touchstart', function(e){
+  e.preventDefault();
+  var t = e.changedTouches[0];
+  joystickActifId = t.identifier;
+  joystickCentre.x = t.clientX;
+  joystickCentre.y = t.clientY;
+  joystickBase.style.display = 'block';
+  joystickBase.style.left = (t.clientX - 55) + 'px';
+  joystickBase.style.top = (t.clientY - 55) + 'px';
+  joystickKnob.style.left = '31px';
+  joystickKnob.style.top = '31px';
+}, {passive:false});
+
+zoneDeplacement.addEventListener('touchmove', function(e){
+  e.preventDefault();
+  for(var i=0; i<e.changedTouches.length; i++){
+    var t = e.changedTouches[i];
+    if(t.identifier === joystickActifId){
+      var dx = t.clientX - joystickCentre.x;
+      var dy = t.clientY - joystickCentre.y;
+      var dist = Math.sqrt(dx*dx+dy*dy);
+      if(dist > JOYSTICK_RAYON_MAX){
+        dx = dx/dist*JOYSTICK_RAYON_MAX;
+        dy = dy/dist*JOYSTICK_RAYON_MAX;
+        dist = JOYSTICK_RAYON_MAX;
+      }
+      joystickKnob.style.left = (31+dx) + 'px';
+      joystickKnob.style.top = (31+dy) + 'px';
+      joystickVecteur.x = dx / JOYSTICK_RAYON_MAX;
+      joystickVecteur.y = dy / JOYSTICK_RAYON_MAX;
+    }
+  }
+}, {passive:false});
+
+function finJoystick(e){
+  for(var i=0; i<e.changedTouches.length; i++){
+    var t = e.changedTouches[i];
+    if(t.identifier === joystickActifId){
+      joystickActifId = null;
+      joystickVecteur.x = 0; joystickVecteur.y = 0;
+      joystickBase.style.display = 'none';
+    }
+  }
+}
+zoneDeplacement.addEventListener('touchend', finJoystick, {passive:false});
+zoneDeplacement.addEventListener('touchcancel', finJoystick, {passive:false});
+
+zoneRegard.addEventListener('touchstart', function(e){
+  e.preventDefault();
+  var t = e.changedTouches[0];
+  regardTactileId = t.identifier;
+  derniereTouchRegard.x = t.clientX;
+  derniereTouchRegard.y = t.clientY;
+}, {passive:false});
+
+zoneRegard.addEventListener('touchmove', function(e){
+  e.preventDefault();
+  for(var i=0; i<e.changedTouches.length; i++){
+    var t = e.changedTouches[i];
+    if(t.identifier === regardTactileId){
+      var dx = t.clientX - derniereTouchRegard.x;
+      var dy = t.clientY - derniereTouchRegard.y;
+      joueur.yaw -= dx * 0.0034;
+      joueur.pitch -= dy * 0.0034;
+      joueur.pitch = Math.max(-1.3, Math.min(1.3, joueur.pitch));
+      derniereTouchRegard.x = t.clientX;
+      derniereTouchRegard.y = t.clientY;
+    }
+  }
+}, {passive:false});
+
+function finRegard(e){
+  for(var i=0; i<e.changedTouches.length; i++){
+    if(e.changedTouches[i].identifier === regardTactileId){ regardTactileId = null; }
+  }
+}
+zoneRegard.addEventListener('touchend', finRegard, {passive:false});
+zoneRegard.addEventListener('touchcancel', finRegard, {passive:false});
+
+btnTirerMobile.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  btnTirerMobile.classList.add('actif');
+});
+['pointerup','pointercancel','pointerleave'].forEach(function(type){
+  btnTirerMobile.addEventListener(type, function(e){
+    btnTirerMobile.classList.remove('actif');
+  });
+});
+ajouterInteractionBouton(btnTirerMobile, tenterTir);
+
+/* Un seul type d'evenement (pointerup) est utilise pour eviter le double declenchement
+   provoque par l'ajout combine de 'touchstart' et 'click' (le navigateur emule un clic
+   fantome apres une touche tactile, ce qui annulait immediatement le changement d'etat). */
+function ajouterInteractionBouton(el, fn){
+  var dernier = 0;
+  el.addEventListener('pointerup', function(e){
+    e.preventDefault();
+    var maintenant = Date.now();
+    if(maintenant - dernier < 220) return;
+    dernier = maintenant;
+    fn();
+  });
+}
+ajouterInteractionBouton(document.getElementById('btn-lampe'), basculerLampe);
+ajouterInteractionBouton(document.getElementById('btn-son'), basculerSon);
+
+function basculerLampe(){
+  if(etat !== 'jouer') return;
+  if(!lampe.active && lampe.batterie < 4) return;
+  lampe.active = !lampe.active;
+  var btn = document.getElementById('btn-lampe');
+  if(lampe.active) btn.classList.add('active'); else btn.classList.remove('active');
+}
+
+/* =========================================================================
+   MISE A JOUR DU JOUEUR
+   ========================================================================= */
+function majJoueur(dt){
+  var avant = 0, cote = 0;
+
+  if(touches['KeyW'] || touches['ArrowUp']) avant += 1;
+  if(touches['KeyS'] || touches['ArrowDown']) avant -= 1;
+  if(touches['KeyD'] || touches['ArrowRight']) cote += 1;
+  if(touches['KeyA'] || touches['ArrowLeft']) cote -= 1;
+
+  if(isTouchDevice){
+    avant += -joystickVecteur.y;
+    cote += joystickVecteur.x;
+  }
+
+  var longueur = Math.sqrt(avant*avant + cote*cote);
+  if(longueur > 1){ avant /= longueur; cote /= longueur; }
+
+  var enMouvement = Math.abs(avant) > 0.02 || Math.abs(cote) > 0.02;
+  var vitesse = VITESSE_MARCHE;
+
+  var sinY = Math.sin(joueur.yaw), cosY = Math.cos(joueur.yaw);
+  var dirX = (-sinY)*avant + (cosY)*cote;
+  var dirZ = (-cosY)*avant + (-sinY)*cote;
+
+  if(enMouvement){
+    joueur.pos.x += dirX * vitesse * dt;
+    joueur.pos.z += dirZ * vitesse * dt;
+    joueur.bobPhase += dt * 8.5;
+  }
+
+  resoudreCollisions(joueur.pos, PLAYER_RADIUS);
+
+  if(enMouvement){
+    joueur.dernierPasDistance += vitesse*dt;
+    if(joueur.dernierPasDistance > 2.1){ joueur.dernierPasDistance = 0; }
+  }
+
+  /* camera */
+  var bob = enMouvement ? Math.sin(joueur.bobPhase)*0.045 : 0;
+  var secousse = tension > 0.6 ? (tension-0.6)*0.06 : 0;
+  var trembleX = secousse ? (Math.random()-0.5)*secousse : 0;
+  var trembleY = secousse ? (Math.random()-0.5)*secousse : 0;
+  camera.position.set(joueur.pos.x + trembleX, EYE_HEIGHT + bob + trembleY, joueur.pos.z);
+  camera.rotation.y = joueur.yaw;
+  camera.rotation.x = joueur.pitch;
+
+  /* lampe torche */
+  var batterieDrainDt = lampe.active ? dt*(100/85) : -dt*(100/240);
+  lampe.batterie = Math.max(0, Math.min(100, lampe.batterie - batterieDrainDt));
+  if(lampe.batterie <= 0 && lampe.active){
+    lampe.active = false;
+    document.getElementById('btn-lampe').classList.remove('active');
+  }
+  window._lampeTorche.intensity = lampe.active ? (1.35 + Math.sin(performance.now()*0.03)*0.03) : 0;
+
+  /* ramassage des piles */
+  for(var i=objetsPiles.length-1; i>=0; i--){
+    var obj = objetsPiles[i];
+    var dx = obj.position.x - joueur.pos.x, dz = obj.position.z - joueur.pos.z;
+    if(dx*dx+dz*dz < 1.1){
+      scene.remove(obj);
+      objetsPiles.splice(i,1);
+      lampe.batterie = Math.min(100, lampe.batterie + 32);
+      jouerBip(880);
+      vibrer(18);
+    } else {
+      obj.rotation.y += dt*1.5;
+    }
+  }
+
+  /* verification de la sortie */
+  var ps = centreMonde(caseSortie);
+  var ddx = ps.x - joueur.pos.x, ddz = ps.z - joueur.pos.z;
+  if(ddx*ddx+ddz*ddz < 2.4){
+    declencherVictoire();
+  }
+}
+
+/* =========================================================================
+   INTELLIGENCE ARTIFICIELLE DU MONSTRE
+   ========================================================================= */
+function caseDepuisPosition(pos){
+  return {
+    x: Math.max(0, Math.min(MAZE_W-1, Math.floor(pos.x / CELL))),
+    y: Math.max(0, Math.min(MAZE_H-1, Math.floor(pos.z / CELL)))
+  };
+}
+
+function majMonstre(dt, tempsEcoule){
+  var indiceEl = document.getElementById('indice-position');
+
+  if(!monstre.actif){
+    tension += (0 - tension) * Math.min(1, dt*1.2);
+    document.getElementById('tension-overlay').style.opacity = (tension*0.9).toFixed(3);
+    indiceEl.style.opacity = 0;
+    return;
+  }
+
+  var caseJoueur = caseDepuisPosition(joueur.pos);
+  var caseMonstreActuelle = caseDepuisPosition(monstre.pos);
+
+  var yeuxMonstre = new THREE.Vector3(monstre.pos.x, 2.05, monstre.pos.z);
+  var yeuxJoueur = new THREE.Vector3(joueur.pos.x, EYE_HEIGHT, joueur.pos.z);
+  var dx = joueur.pos.x - monstre.pos.x, dz = joueur.pos.z - monstre.pos.z;
+  var distance = Math.sqrt(dx*dx+dz*dz);
+
+  var rayonDetection = DETECTION_RADIUS * (lampe.active ? 1.25 : 1.0);
+  var vueDegagee = distance < rayonDetection && aLigneDeVue(yeuxMonstre, yeuxJoueur);
+
+  if(vueDegagee){
+    monstre.etatIA = 'traque';
+    monstre.minuteurTraque = HUNT_PERSISTENCE;
+  } else if(monstre.minuteurTraque > 0){
+    monstre.minuteurTraque -= dt;
+    if(monstre.minuteurTraque <= 0) monstre.etatIA = 'errance';
+  }
+
+  monstre.minuteurRecalcul -= dt;
+  var cheminEpuise = !monstre.chemin || monstre.cheminIndex >= monstre.chemin.length;
+  if(monstre.minuteurRecalcul <= 0 || (cheminEpuise && monstre.etatIA !== 'traque')){
+    if(monstre.etatIA === 'traque'){
+      monstre.minuteurRecalcul = 0.5;
+      monstre.chemin = bfsChemin(caseMonstreActuelle, caseJoueur);
+      monstre.cheminIndex = 0;
+    } else {
+      monstre.minuteurRecalcul = 1.7 + Math.random()*1.4;
+      /* patrouille semi-orientee : le plus souvent la creature derive vers la zone du
+         joueur sans jamais foncer droit dessus, ce qui garantit des rencontres regulieres
+         tout en gardant un comportement d'errance credible */
+      var cheminTrouve = null;
+      if(Math.random() < 0.8){
+        var decalX = Math.floor((Math.random()-0.5)*5);
+        var decalY = Math.floor((Math.random()-0.5)*5);
+        var cibleErrance = {
+          x: Math.max(0, Math.min(MAZE_W-1, caseJoueur.x + decalX)),
+          y: Math.max(0, Math.min(MAZE_H-1, caseJoueur.y + decalY))
+        };
+        cheminTrouve = bfsChemin(caseMonstreActuelle, cibleErrance);
+      }
+      if(cheminTrouve && cheminTrouve.length > 0){
+        monstre.chemin = cheminTrouve;
+        monstre.cheminIndex = 0;
+      } else {
+        var voisins = voisinsAccessibles(caseMonstreActuelle);
+        if(voisins.length > 0){
+          var choix = voisins[Math.floor(Math.random()*voisins.length)];
+          monstre.chemin = [caseMonstreActuelle, choix];
+          monstre.cheminIndex = 0;
+        }
+      }
+    }
+  }
+
+  var vitesseActuelle = monstre.etatIA === 'traque' ? monstre.vitesse * 1.65 : monstre.vitesse;
+
+  if(monstre.chemin && monstre.chemin.length > monstre.cheminIndex){
+    var cibleCase = monstre.chemin[monstre.cheminIndex];
+    var cibleMonde = centreMonde(cibleCase);
+    var mdx = cibleMonde.x - monstre.pos.x, mdz = cibleMonde.z - monstre.pos.z;
+    var mdist = Math.sqrt(mdx*mdx+mdz*mdz);
+    if(mdist < 0.25){
+      monstre.cheminIndex++;
+    } else {
+      monstre.pos.x += (mdx/mdist) * vitesseActuelle * dt;
+      monstre.pos.z += (mdz/mdist) * vitesseActuelle * dt;
+    }
+  }
+
+  monstre.mesh.position.copy(monstre.pos);
+  if(distance > 0.01){
+    monstre.mesh.rotation.y = Math.atan2(joueur.pos.x - monstre.pos.x, joueur.pos.z - monstre.pos.z);
+  }
+  animerMonstreOrganique(tempsEcoule);
+
+  var intensiteYeux = monstre.etatIA === 'traque' ? (1.7 + Math.sin(tempsEcoule*14)*0.25) : 0.14;
+  monstre.mesh.userData.yeux[0].material.emissiveIntensity = intensiteYeux;
+  monstre.mesh.userData.yeux[1].material.emissiveIntensity = intensiteYeux;
+
+  /* tension visuelle (vignette rouge), sans lien audio desormais */
+  var tensionCible = monstre.etatIA === 'traque' ? Math.max(0.25, 1 - distance/rayonDetection) : Math.min(0.15, 1 - distance/(DETECTION_RADIUS*2.4));
+  tensionCible = Math.max(0, Math.min(1, tensionCible));
+  tension += (tensionCible - tension) * Math.min(1, dt*1.8);
+  document.getElementById('tension-overlay').style.opacity = (tension*0.9).toFixed(3);
+  if(tension > 0.55 && isTouchDevice && Math.random() < dt*2){ vibrer(Math.floor(15+tension*25)); }
+
+  /* signes avant-coureurs discrets de la proximite de la creature */
+  var proximite = Math.max(0, Math.min(1, 1 - distance/RAYON_PROXIMITE));
+
+  /* near.wav / near-2.wav : declenches quand la creature devient nettement proche,
+     que le joueur la voie ou non (avec son propre temps de repos interne) */
+  if(proximite > 0.55 || (monstre.etatIA === 'traque' && distance < CONTACT_DISTANCE*3.5)){
+    jouerProximiteSonore();
+  }
+
+  if(monstre.etatIA !== 'traque' && proximite > 0.1){
+    var vecX = monstre.pos.x - joueur.pos.x, vecZ = monstre.pos.z - joueur.pos.z;
+    var angleRelatif = Math.atan2(vecX, vecZ) - joueur.yaw;
+    while(angleRelatif > Math.PI) angleRelatif -= Math.PI*2;
+    while(angleRelatif < -Math.PI) angleRelatif += Math.PI*2;
+    indiceEl.style.left = (50 + Math.sin(angleRelatif)*44) + '%';
+    indiceEl.style.opacity = Math.min(0.4, proximite*0.42).toFixed(2);
+  } else {
+    indiceEl.style.opacity = 0;
+  }
+
+  /* messages d'alerte progressifs : previennent explicitement le joueur que la
+     creature se rapproche, en trois paliers d'intensite croissante */
+  var stadeCible = 0;
+  if(monstre.etatIA === 'traque') stadeCible = 3;
+  else if(distance < DETECTION_RADIUS*1.15) stadeCible = 2;
+  else if(distance < RAYON_PROXIMITE) stadeCible = 1;
+
+  if(stadeCible > monstre.stadeAlerte){
+    afficherAlerteApproche(stadeCible);
+  }
+  monstre.stadeAlerte = stadeCible === 0 ? 0 : Math.max(monstre.stadeAlerte, stadeCible);
+
+  /* combat au contact */
+  if(distance < CONTACT_DISTANCE && tempsEcoule > monstre.minuteurAttaque && tempsEcoule > joueur.invulnerableJusqua){
+    subirAttaque(tempsEcoule, dx, dz, distance);
+  }
+}
+
+function afficherAlerteApproche(stade){
+  var el = document.getElementById('alerte-approche');
+  var textes = {1:'Elle vous entend...', 2:'Elle vous sent...', 3:'Elle vous voit !'};
+  el.textContent = textes[stade] || '';
+  el.classList.remove('visible');
+  void el.offsetWidth;
+  el.classList.toggle('stade3', stade === 3);
+  el.classList.add('visible');
+  jouerAlerteSonore();
+  vibrer(stade === 3 ? [60,40,80] : 18);
+}
+
+/* =========================================================================
+   COMBAT
+   ========================================================================= */
+function subirAttaque(tempsEcoule, dxJoueurVersMonstre, dzJoueurVersMonstre, distance){
+  monstre.minuteurAttaque = tempsEcoule + COOLDOWN_ATTAQUE_CREATURE;
+  joueur.invulnerableJusqua = tempsEcoule + DUREE_INVULNERABILITE;
+
+  /* dxJoueurVersMonstre/dz sont calcules comme (joueur - monstre) : on les inverse pour
+     obtenir le vecteur joueur -> monstre, necessaire pour comparer avec le regard du joueur */
+  var d = distance || 1;
+  var dirx = -dxJoueurVersMonstre/d, dirz = -dzJoueurVersMonstre/d;
+  var faceX = -Math.sin(joueur.yaw), faceZ = -Math.cos(joueur.yaw);
+  var alignement = dirx*faceX + dirz*faceZ; /* 1 = creature face au joueur, -1 = dans son dos */
+
+  var dansLeDos = alignement < -0.35;
+  var degats = dansLeDos ? DEGATS_DOS : DEGATS_FACE;
+
+  joueur.vie = Math.max(0, joueur.vie - degats);
+  jouerAttaqueSonore();
+  vibrer(dansLeDos ? [30,40,90] : [140]);
+
+  var fb = document.getElementById('flash-blanc');
+  fb.style.opacity = dansLeDos ? '0.32' : '0.55';
+  setTimeout(function(){ fb.style.opacity = '0'; }, 90);
+
+  if(dansLeDos){
+    var alerte = document.getElementById('alerte-dos');
+    alerte.classList.remove('visible');
+    void alerte.offsetWidth;
+    alerte.classList.add('visible');
+  }
+
+  if(joueur.vie <= 0){
+    declencherMort();
+  }
+}
+
+function estCreatureEnJoue(){
+  if(!monstre.actif) return false;
+  var dx = monstre.pos.x - joueur.pos.x, dz = monstre.pos.z - joueur.pos.z;
+  var dist = Math.sqrt(dx*dx+dz*dz);
+  if(dist > PORTEE_TIR) return false;
+  var dirx = dx/dist, dirz = dz/dist;
+  var faceX = -Math.sin(joueur.yaw), faceZ = -Math.cos(joueur.yaw);
+  if(dirx*faceX + dirz*faceZ < ANGLE_TIR_COS) return false;
+  var yeuxMonstre = new THREE.Vector3(monstre.pos.x, 2.05, monstre.pos.z);
+  var yeuxJoueur = new THREE.Vector3(joueur.pos.x, EYE_HEIGHT, joueur.pos.z);
+  return aLigneDeVue(yeuxJoueur, yeuxMonstre);
+}
+
+function tenterTir(){
+  if(etat !== 'jouer' || !monstre.actif) return;
+  var maintenant = performance.now()/1000;
+  if(maintenant - joueur.dernierTirTemps < COOLDOWN_TIR) return;
+  joueur.dernierTirTemps = maintenant;
+  jouerTir();
+  vibrer(12);
+  if(estCreatureEnJoue()){
+    toucherCreature();
+  }
+}
+
+function toucherCreature(){
+  monstre.pv -= 1;
+  jouerImpact();
+  vibrer([15,30,15]);
+
+  if(monstre.mesh){
+    monstre.mesh.scale.set(1.16, 0.88, 1.16);
+    setTimeout(function(){ if(monstre.mesh) monstre.mesh.scale.set(1,1,1); }, 120);
+  }
+
+  var dx = monstre.pos.x - joueur.pos.x, dz = monstre.pos.z - joueur.pos.z;
+  var dist = Math.sqrt(dx*dx+dz*dz) || 1;
+  monstre.pos.x += (dx/dist)*0.55;
+  monstre.pos.z += (dz/dist)*0.55;
+  resoudreCollisions(monstre.pos, 0.5);
+
+  if(monstre.pv <= 0){
+    vaincreCreature();
+  }
+}
+
+/* =========================================================================
+   PARTICULES DE SANG (explosion a la mort de la creature)
+   ========================================================================= */
+var particulesSang = [];
+function exploserSang(pos, nb){
+  nb = nb || 50;
+  var positions = new Float32Array(nb*3);
+  var vitesses = [];
+  for(var i=0; i<nb; i++){
+    positions[i*3] = pos.x; positions[i*3+1] = pos.y; positions[i*3+2] = pos.z;
+    var theta = Math.random()*Math.PI*2;
+    var phi = Math.random()*Math.PI*0.5;
+    var vitesse = 1.4 + Math.random()*3.6;
+    vitesses.push({
+      x: Math.sin(phi)*Math.cos(theta)*vitesse,
+      y: Math.cos(phi)*vitesse*1.6 + 1.2,
+      z: Math.sin(phi)*Math.sin(theta)*vitesse
+    });
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  var mat = new THREE.PointsMaterial({color:0x8a0c0c, size:0.1, transparent:true, opacity:1, depthWrite:false});
+  var points = new THREE.Points(geo, mat);
+  scene.add(points);
+  particulesSang.push({mesh:points, vitesses:vitesses, vie:1.15, ageMax:1.15});
+}
+
+function majParticulesSang(dt){
+  for(var i=particulesSang.length-1; i>=0; i--){
+    var p = particulesSang[i];
+    p.vie -= dt;
+    var pos = p.mesh.geometry.attributes.position.array;
+    for(var j=0; j<p.vitesses.length; j++){
+      p.vitesses[j].y -= dt*4.4;
+      pos[j*3]   += p.vitesses[j].x*dt;
+      pos[j*3+1] += p.vitesses[j].y*dt;
+      pos[j*3+2] += p.vitesses[j].z*dt;
+      if(pos[j*3+1] < 0.02){
+        pos[j*3+1] = 0.02;
+        p.vitesses[j].x *= 0.6; p.vitesses[j].z *= 0.6; p.vitesses[j].y = 0;
+      }
+    }
+    p.mesh.geometry.attributes.position.needsUpdate = true;
+    p.mesh.material.opacity = Math.max(0, p.vie/p.ageMax);
+    if(p.vie <= 0){ scene.remove(p.mesh); p.mesh.geometry.dispose(); particulesSang.splice(i,1); }
+  }
+}
+
+/* declenchement de la mort : la creature ne disparait plus instantanement, elle
+   convulse violemment, s'effondre et se dissout dans une gerbe de sang avant que
+   son corps ne s'efface, pour un impact bien plus spectaculaire */
+function vaincreCreature(){
+  monstre.actif = false;
+  monstre.mourant = true;
+  monstre.mortTemps = 0;
+  lampe.batterie = 100;
+  tension = 0;
+
+  exploserSang(new THREE.Vector3(monstre.pos.x, 1.05, monstre.pos.z), 55);
+  jouerMortCreature();
+  vibrer([40,40,40,40,160,60,240]);
+
+  var fb = document.getElementById('flash-blanc');
+  fb.style.background = '#6b0000';
+  fb.style.transition = 'opacity 0.08s linear';
+  fb.style.opacity = '0.85';
+  setTimeout(function(){
+    fb.style.transition = 'opacity 0.5s ease';
+    fb.style.opacity = '0';
+  }, 130);
+  setTimeout(function(){ fb.style.background = '#fff'; }, 700);
+
+  var delai = (DELAI_REAPPARITION_MIN + Math.random()*(DELAI_REAPPARITION_MAX - DELAI_REAPPARITION_MIN)) * 1000;
+  setTimeout(reapparaitreCreature, delai);
+}
+
+/* anime la convulsion et l'effondrement du corps ; appelee chaque frame depuis
+   la boucle principale independamment de l'IA (qui est deja desactivee) */
+var DUREE_MORT_CREATURE = 1.5;
+function majMortCreature(dt){
+  if(!monstre.mourant) return;
+  monstre.mortTemps += dt;
+  var t = monstre.mortTemps;
+  var m = monstre.mesh;
+  if(t < DUREE_MORT_CREATURE){
+    var progression = t/DUREE_MORT_CREATURE;
+    var secousse = (1-progression) * 1.5;
+    m.userData.pivotTorse.rotation.z = Math.sin(t*42)*0.55*secousse;
+    m.userData.pivotTorse.rotation.x = 0.42 + Math.sin(t*33+1)*0.4*secousse + progression*1.0;
+    m.userData.pivotTete.rotation.y = Math.sin(t*57)*0.65*secousse;
+    m.userData.pivotTete.rotation.z = 0.36 + Math.sin(t*49+2)*0.5*secousse;
+    m.userData.brasG.rotation.x = Math.sin(t*62)*1.3*secousse;
+    m.userData.brasD.rotation.x = Math.sin(t*59+1)*1.3*secousse;
+    m.position.y = -progression*progression*1.35;
+    var ecrasement = Math.max(0.06, 1 - progression*0.85);
+    m.scale.set(1 + progression*0.35, ecrasement, 1 + progression*0.35);
+  } else {
+    monstre.mourant = false;
+    m.visible = false;
+    m.position.y = 0;
+    m.scale.set(1,1,1);
+    m.userData.pivotTorse.rotation.set(0.42,0,0);
+    m.userData.pivotTete.rotation.set(0,0,0.36);
+    m.userData.brasG.rotation.set(0,0,-0.16);
+    m.userData.brasD.rotation.set(0,0,0.16);
+  }
+}
+
+function reapparaitreCreature(){
+  if(etat !== 'jouer') return;
+  monstre.mourant = false;
+  var caseJoueurActuelle = caseDepuisPosition(joueur.pos);
+  var candidats = [];
+  for(var x=0; x<MAZE_W; x++){
+    for(var y=0; y<MAZE_H; y++){
+      if(Math.abs(x-caseJoueurActuelle.x) + Math.abs(y-caseJoueurActuelle.y) > 5) candidats.push({x:x,y:y});
+    }
+  }
+  var c = candidats.length ? candidats[Math.floor(Math.random()*candidats.length)] : {x:0,y:0};
+  monstre.cell = c;
+  var p = centreMonde(c);
+  monstre.pos.set(p.x, 0, p.z);
+  monstre.mesh.position.copy(monstre.pos);
+  monstre.mesh.scale.set(1,1,1);
+  monstre.mesh.visible = true;
+  monstre.pv = PV_CREATURE_MAX;
+  monstre.etatIA = 'errance';
+  monstre.minuteurTraque = 0;
+  monstre.minuteurRecalcul = 0;
+  monstre.stadeAlerte = 0;
+  monstre.actif = true;
+}
+
+/* =========================================================================
+   FIN DE PARTIE
+   ========================================================================= */
+function declencherMort(){
+  if(etat !== 'jouer') return;
+  etat = 'mort';
+  jouerAttaqueSonore();
+  if(elMusique) elMusique.pause();
+  vibrer([100,60,100,60,320]);
+  var fb = document.getElementById('flash-blanc');
+  fb.style.opacity = '1';
+  setTimeout(function(){ fb.style.opacity = '0'; }, 70);
+  if(document.exitPointerLock) document.exitPointerLock();
+  setTimeout(function(){
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('controles-mobiles').style.display = 'none';
+    document.getElementById('ecran-mort').style.display = 'flex';
+  }, 550);
+}
+
+function declencherVictoire(){
+  if(etat !== 'jouer') return;
+  etat = 'victoire';
+  jouerBip(660);
+  vibrer([40,40,40,40,150]);
+  if(document.exitPointerLock) document.exitPointerLock();
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('controles-mobiles').style.display = 'none';
+  document.getElementById('ecran-victoire').style.display = 'flex';
+}
+
+/* =========================================================================
+   BOUCLE PRINCIPALE
+   ========================================================================= */
+var tempsTotal = 0;
+function animer(){
+  requestAnimationFrame(animer);
+  var dt = Math.min(0.05, clock.getDelta());
+  tempsTotal += dt;
+
+  if(etat === 'jouer'){
+    majJoueur(dt);
+    majMonstre(dt, tempsTotal);
+    majMortCreature(dt);
+    majHUD();
+    document.getElementById('viseur').classList.toggle('actif', estCreatureEnJoue());
+  }
+  majParticulesSang(dt);
+
+  for(var i=0; i<lampesFlickering.length; i++){
+    var l = lampesFlickering[i];
+    var scintillement = 0.75 + 0.25*Math.sin(tempsTotal*9 + l.userData.dephasage) * (Math.random()>0.06 ? 1 : 0.3);
+    if(monstre.actif){
+      var ldx = l.position.x - monstre.pos.x, ldz = l.position.z - monstre.pos.z;
+      var ldist = Math.sqrt(ldx*ldx + ldz*ldz);
+      if(ldist < 8){
+        scintillement *= 1 - (1 - ldist/8) * 0.5 * (Math.random() > 0.5 ? 1 : 0.15);
+      }
+    }
+    l.intensity = l.userData.baseIntensite * scintillement;
+  }
+  if(window._portail){ window._portail.rotation.z += dt*0.6; }
+
+  if(window._poussiere){
+    window._poussiere.rotation.y += dt*0.012;
+    window._poussiere.position.y = Math.sin(tempsTotal*0.15)*0.12;
+  }
+  if(window._faisceau){
+    var opaciteCible = lampe.active ? (0.05 + Math.random()*0.012) : 0;
+    window._faisceau.material.opacity += (opaciteCible - window._faisceau.material.opacity) * 0.2;
+  }
+
+  renderer.render(scene, camera);
+}
+
+function majHUD(){
+  document.getElementById('barre-batterie').style.width = lampe.batterie + '%';
+  document.getElementById('barre-vie').style.width = joueur.vie + '%';
+}
+
+/* =========================================================================
+   DEMARRAGE
+   ========================================================================= */
+document.getElementById('btn-jouer').addEventListener('click', function(){
+  initAudio();
+  if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  if(isTouchDevice){
+    document.getElementById('controles-mobiles').style.display = 'block';
+  }
+  etat = 'jouer';
+  clock.getDelta();
+  if(!isTouchDevice){ demanderVerrouillagePointeur(); }
+});
+
+init();
+animer();
+
+})();
+</script>
+</body>
+</html>
